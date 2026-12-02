@@ -1,0 +1,10 @@
+[[redirects]]
+  from = "/api/temp/*"
+  to = "https://microplans.onrender.com/api/temp/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/"
+  to = "/temp.html"
+  status = 200
