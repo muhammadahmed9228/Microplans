@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 
 // Tab 1: Sections 1-5 (Admin & Pre-campaign)
 export const TabAdminPrep = ({ user, campaign, temporary = false }) => {
-  const { t } = useTranslation();
-  const ucmpLabels = t("ucmpLabels", { returnObjects: true });
+  const { t, i18n } = useTranslation();
+  const ucmpLabels = i18n.getResourceBundle(i18n.resolvedLanguage, "translation")?.ucmpLabels || {};
   const label = (text) => {
     const temporaryLabels = {
       "Section 4: AIC Stats": "tempAicStats",
@@ -140,8 +140,8 @@ export const TabAdminPrep = ({ user, campaign, temporary = false }) => {
 // Tab 2: Sections 6-7 (Populations & Teams)
 export const TabPopulationsTeams = ({ temporary = false }) => {
   const { register, watch } = useFormContext();
-  const { t } = useTranslation();
-  const ucmpLabels = t("ucmpLabels", { returnObjects: true });
+  const { t, i18n } = useTranslation();
+  const ucmpLabels = i18n.getResourceBundle(i18n.resolvedLanguage, "translation")?.ucmpLabels || {};
   const label = (text) => ucmpLabels[text] || text;
 
   // Dynamic client-side calculation preview (backend remains authoritative[span_1](start_span)[span_1](end_span))
@@ -263,8 +263,8 @@ export const TabPopulationsTeams = ({ temporary = false }) => {
 
 // Tab 3: TabLogistics (Sec 8-11)
 export const TabLogistics = () => {
-  const { t } = useTranslation();
-  const ucmpLabels = t("ucmpLabels", { returnObjects: true });
+  const { i18n } = useTranslation();
+  const ucmpLabels = i18n.getResourceBundle(i18n.resolvedLanguage, "translation")?.ucmpLabels || {};
   const label = (text) => ucmpLabels[text] || text;
   const { register } = useFormContext();
 
@@ -430,8 +430,8 @@ export const TabLogistics = () => {
 
 // Tab 4: TabSocial (Sec 12-14)
 export const TabSocial = () => {
-  const { t } = useTranslation();
-  const ucmpLabels = t("ucmpLabels", { returnObjects: true });
+  const { i18n } = useTranslation();
+  const ucmpLabels = i18n.getResourceBundle(i18n.resolvedLanguage, "translation")?.ucmpLabels || {};
   const label = (text) => ucmpLabels[text] || text;
   const { register } = useFormContext();
 

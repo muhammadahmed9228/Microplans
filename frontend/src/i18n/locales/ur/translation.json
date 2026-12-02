@@ -397,6 +397,7 @@
     "Create, update, and manage designated areas and their assigned Area Incharges (AICs).": "مقررہ علاقے اور ان کے تفویض شدہ ایریا انچارجز بنائیں، تبدیل کریں اور ان کا انتظام کریں۔", "No areas have been created and assigned for this campaign yet.": "اس مہم کے لیے ابھی کوئی علاقہ بنا کر تفویض نہیں کیا گیا۔", "Area Number": "علاقہ نمبر", "Area Name": "علاقے کا نام", "Assigned AIC": "تفویض شدہ اے آئی سی", "AIC Phone": "اے آئی سی فون", "Area Description (Optional)": "علاقے کی تفصیل (اختیاری)", "Assign to AIC": "اے آئی سی کو تفویض کریں", "-- Select an Assigned AIC --": "-- تفویض شدہ اے آئی سی منتخب کریں --", "No AICs are assigned to this campaign yet. Please assign AICs first in the AIC Management tab.": "اس مہم کو ابھی کوئی اے آئی سی تفویض نہیں ہوا۔ پہلے اے آئی سی انتظام کے صفحے پر تفویض کریں۔"
   },
   "ucmpLabels": {
+    "Section 7: Teams & Vaccines Carriers": "سیکشن ۷: ٹیمیں اور ویکسین کیریئرز",
     "Section 1 & 2: Auto-Populated Information": "سیکشن ۱ اور ۲: خودکار معلومات", "Read only": "صرف پڑھنے کے لیے",
     "UCMO Name": "یو سی ایم او کا نام", "UCMO Phone No.": "یو سی ایم او فون نمبر", "Campaign Name": "مہم کا نام",
     "District / Agency": "ضلع / ایجنسی", "Tehsil / Town": "تحصیل / ٹاؤن", "UC Name": "یونین کونسل کا نام", "UC Number": "یونین کونسل نمبر",
@@ -616,6 +617,7 @@
   "tempSignOut": "سائن آؤٹ",
   "tempStatusFinalized": "حتمی",
   "tempSheetToolbar": "شیٹ کے اعمال اور حیثیت",
+  "tempDismissNotification": "اطلاع بند کریں",
   "tempSheetSteps": "شیٹ کے مراحل",
   "tempLeaveTitle": "غیر محفوظ تبدیلیاں",
   "tempLeaveDescription": "کیا آپ واپس جانے سے پہلے تبدیلیاں محفوظ کرنا چاہتے ہیں؟ محفوظ کیے بغیر جانے سے یہ تبدیلیاں ضائع ہو جائیں گی۔",
@@ -648,6 +650,8 @@
   "tempAicContact": "AIC (ایریا انچارج) کی تفصیلات",
   "tempTeamHeading": "ٹیم اور ارکان کی تفصیلات",
   "tempUcmpStep1": "مہم اور انتظامیہ",
+  "tempUcmpSection1": "سیکشن ۱: یونین کونسل میڈیکل آفیسر کی رابطہ معلومات",
+  "tempUcmpSection2": "سیکشن ۲: مہم اور مقام",
   "tempUcmpStep1Desc": "مہم، رابطے اور ایریا انچارج کی تفصیلات درج کریں۔",
   "tempUcmpStep2": "آبادی اور ٹیمیں",
   "tempUcmpStep2Desc": "گھرانوں، بچوں، ٹیموں اور ویکسین کیریئرز کی تعداد درج کریں۔",

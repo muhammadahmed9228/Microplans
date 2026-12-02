@@ -23,6 +23,11 @@ const STATUS_STYLES = {
 const label = (sheet) =>
   `${sheet.type.toUpperCase()}-${String(sheet.number).padStart(4, "0")}`;
 
+function ToastCloseButton({ closeToast }) {
+  const { t } = useTranslation();
+  return <button type="button" onClick={closeToast} aria-label={t("tempDismissNotification")} className="temp-toast-close"><span aria-hidden="true">×</span></button>;
+}
+
 export default function TempApp() {
   const { t, i18n } = useTranslation();
   const isUrdu = i18n.resolvedLanguage === "ur";
@@ -199,7 +204,7 @@ export default function TempApp() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-slate-100 text-slate-900">
-      <ToastContainer position="top-right" autoClose={4500} pauseOnHover={false} closeButton={false} newestOnTop />
+      <ToastContainer position="top-right" autoClose={4500} pauseOnHover={false} closeButton={ToastCloseButton} draggable draggableDirection="x" draggablePercent={45} closeOnClick={false} newestOnTop rtl={isUrdu} />
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-2">

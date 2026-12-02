@@ -42,10 +42,14 @@ export default function ManualSnapshot({ type, register }) {
 
   return (
     <div className="temp-manual-snapshot space-y-5">
+      {type === "ucmp" && <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+        <h3 className="mb-4 border-b border-slate-100 pb-3 text-base font-bold text-slate-900 sm:text-lg">{t("tempUcmpSection1")}</h3>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{adminFields.map(([name, label, inputMode]) => <Field key={name} name={name} label={label} inputMode={inputMode} register={register} />)}</div>
+      </div>}
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
         <div className="mb-4 border-b border-slate-100 pb-3">
           <h3 className="text-base font-bold text-slate-900 sm:text-lg">
-            {t(type === "omp" ? "tempCampaignOnly" : "tempSectionCampaignLocation")}
+            {t(type === "ucmp" ? "tempUcmpSection2" : type === "omp" ? "tempCampaignOnly" : "tempSectionCampaignLocation")}
           </h3>
           <p className="mt-1 text-sm text-slate-600">
             {t(type === "omp" ? "tempCampaignOnlyDesc" : "tempLocationDesc")}
@@ -58,7 +62,7 @@ export default function ManualSnapshot({ type, register }) {
         </div>
       </div>
 
-      {type !== "omp" && <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+      {type === "amp" && <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
         <h3 className="mb-4 border-b border-slate-100 pb-3 text-base font-bold text-slate-900 sm:text-lg">
           {t(type === "ucmp" ? "tempUcmoContact" : "tempAicContact")}
         </h3>

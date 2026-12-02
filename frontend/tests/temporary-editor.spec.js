@@ -433,3 +433,53 @@ for (const [role, type, heading] of [["UCMO", "UCMP", "مہم اور انتظا�
   });
 }
 
+test("UCMP sections and fields use Urdu labels throughout the form", async ({ page }) => {
+  await mockTempApi(page, { initialUser: { role: "UCMO", cnic: "3520212345671" } });
+  await page.goto("http://localhost:5173/temp.html");
+  await page.locator("header button").first().click();
+  await page.getByRole("button", { name: /UCMP/ }).first().click();
+  await expect(page.getByRole("heading", { name: /سیکشن ۱:/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /سیکشن ۲:/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /سیکشن ۳:/ })).toBeVisible();
+  await expect(page.getByText("یو سی سیکرٹری کا نام", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "اگلا مرحلہ" }).click();
+  await expect(page.getByRole("heading", { name: "سیکشن ۷: ٹیمیں اور ویکسین کیریئرز" })).toBeVisible();
+  await expect(page.getByText("درکار ویکسین کیریئرز", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "اگلا مرحلہ" }).click();
+  await expect(page.getByRole("heading", { name: /سیکشن ۸:/ })).toBeVisible();
+  await page.getByRole("button", { name: "اگلا مرحلہ" }).click();
+  await expect(page.getByRole("heading", { name: /سیکشن ۱۲:/ })).toBeVisible();
+});
+
+test("success and error notifications use themed colors and can be dismissed", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockTempApi(page, { initialUser: { role: "UCMO", cnic: "3520212345671" } });
+  await page.goto("http://localhost:5173/temp.html");
+  await page.getByRole("button", { name: "Make UCMP" }).click();
+  const success = page.locator(".Toastify__toast--success");
+  await expect(success).toBeVisible();
+  await expect(success).toHaveCSS("background-color", "rgb(240, 253, 244)");
+  await success.getByRole("button", { name: "Close notification" }).click();
+  await expect(success).toHaveCount(0);
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  const error = page.locator(".Toastify__toast--error");
+  await expect(error).toBeVisible();
+  await expect(error).toHaveCSS("background-color", "rgb(254, 242, 242)");
+  await expect.poll(() => error.evaluate(element => getComputedStyle(element).animationName)).toBe("none");
+  const box = await error.boundingBox();
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.1, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(error).toHaveCount(0);
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  await expect(error).toBeVisible();
+  await expect.poll(() => error.evaluate(element => getComputedStyle(element).animationName)).toBe("none");
+  const secondBox = await error.boundingBox();
+  await page.mouse.move(secondBox.x + secondBox.width * 0.2, secondBox.y + secondBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(secondBox.x + secondBox.width * 0.9, secondBox.y + secondBox.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(error).toHaveCount(0);
+});
+
