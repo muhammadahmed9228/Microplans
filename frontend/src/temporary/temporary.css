@@ -1,0 +1,22 @@
+.temp-sheet-content section:nth-of-type(even),
+.temp-sheet-content fieldset:nth-of-type(even),
+.temp-manual-snapshot > div:nth-child(even) {
+  background-color: #f0f8f7;
+  border-color: #cfe5e1;
+}
+
+.temp-sheet-content h3:nth-of-type(even) + div {
+  background-color: #f0f8f7;
+  border-radius: 0.75rem;
+  padding: 0.75rem;
+}
+
+/* Notifications must not cover navigation or form controls on small screens. */
+.Toastify__toast-container,
+.Toastify__toast-container .Toastify__toast {
+  pointer-events: none;
+}
+
+@media (max-width: 639px) and (min-height: 600px) {
+  .temp-auth-card { top: -1.5rem; }
+}

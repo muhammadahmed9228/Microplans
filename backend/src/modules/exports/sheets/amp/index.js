@@ -18,7 +18,7 @@ export default {
     if (!owner || String(owner) !== String(user._id)) throw new ApiError(403, 'Not authorized to export this AMP.');
     return record;
   },
-  build(record) { return drawAmp(mapAmp(record)); },
+  build(record, options) { return drawAmp(mapAmp(record), options); },
   filename(record) {
     const d = mapAmp(record);
     const safe = s => String(s || 'unknown').replace(/[^a-z0-9_-]+/gi, '_').slice(0, 60);

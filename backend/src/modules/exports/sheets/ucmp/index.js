@@ -12,6 +12,6 @@ export default {
     if (!record) throw new ApiError(404, 'UCMP not found.');
     return record;
   },
-  build(record) { return drawUcmp(mapUcmp(record)); },
+  build(record, options) { return drawUcmp(mapUcmp(record), options); },
   filename() { return 'ucmp.xlsx'; }
 };

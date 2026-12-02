@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 export const TabSetupLocation = () => {
   const { register } = useFormContext();
   const { t } = useTranslation();
-  
+
   return (
     <div className="space-y-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 [&_input]:min-h-11 [&_select]:min-h-11">
       <h3 className="text-lg font-semibold border-b pb-2">{t("ompLocationDetails")}</h3>
@@ -58,7 +58,7 @@ export const TabSetupLocation = () => {
 export const TabPopulation = () => {
   const { register, watch } = useFormContext();
   const { t } = useTranslation();
-  
+
   // Dynamic calculation for Grand Total Children
   const under1 = Number(watch("totalUnder1Year")) || 0;
   const oneToFive = Number(watch("total1to5Years")) || 0;
@@ -72,7 +72,7 @@ export const TabPopulation = () => {
         <div><label className="block text-sm text-gray-700">{t("under1Household")}</label><input type="number" {...register("totalUnder1Year")} className="w-full px-3 py-2 border rounded-md" /></div>
         <div><label className="block text-sm text-gray-700">{t("oneToFiveHousehold")}</label><input type="number" {...register("total1to5Years")} className="w-full px-3 py-2 border rounded-md" /></div>
         <div><label className="block text-sm text-gray-700">{t("schoolMadrasaChildren")}</label><input type="number" {...register("totalSchoolMadrasa")} className="w-full px-3 py-2 border rounded-md" /></div>
-        
+
         <div className="col-span-1 bg-emerald-50 p-3 rounded-lg flex justify-between items-center border border-emerald-200">
           <span className="font-medium text-emerald-800">{t("grandTotal")}</span>
           <span className="text-lg font-bold text-emerald-700">{grandTotal}</span>
@@ -98,7 +98,7 @@ export const TabPopulation = () => {
 export const TabMaterials = () => {
   const { register } = useFormContext();
   const { t } = useTranslation();
-  
+
   return (
     <div className="space-y-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 [&_input]:min-h-11 [&_select]:min-h-11">
       <h3 className="text-lg font-semibold border-b pb-2">{t("materialRequired")}</h3>

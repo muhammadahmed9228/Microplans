@@ -1,6 +1,6 @@
 import { createSheetKit } from '../../core/sheetKit.js';
 
-export function drawUcmp(d) {
+export function drawUcmp(d, { includeAdditional = true } = {}) {
   const k = createSheetKit({sheetName:'UCMP',cols:22});
   const {wb,ws,label:L,labelC:C,val:V,heading:H,put,outline,signature,rich,heights,extrasSection} = k;
   heights({1:40,2:30,3:32,4:34,5:28,6:36,7:36,8:34,9:32,10:12,11:32,12:30,13:30,14:30,15:30,16:38,17:92,18:50,19:36,20:36,21:8});
@@ -25,7 +25,7 @@ export function drawUcmp(d) {
   pairs(12,[[18,21,22,22,'گزشتہ مہم میں رہ جانے والے بچوں کی کل تعداد','unvaccinatedLastCampaign']]); pairs(13,[[18,21,22,22,'گزشتہ دو یا دو سے زیادہ مہم میں رہ جانے والے بچوں کی تعداد','unvaccinatedPastTwoCampaigns']]); H(14,18,14,22,'حفاظتی ٹیکوں کیلئے زیرو ڈوز بچوں کا ریکارڈ'); pairs(15,[[18,21,22,22,'زیرو ڈوز بچوں کی تعداد','totalUnderDoseChildren']]); pairs(16,[[18,21,22,22,'گزشتہ مہم کے بعد کتنے زیرو ڈوز بچوں کو حفاظتی ٹیکے لگائے گئے','protectedVaccinationsAfterLast']]);
   rich(17,1,17,11,[{text:'مائیگرینٹ اور موبائل (MMP) آبادی:\n',font:{underline:true}},{text:'مائیگرینٹ آبادی:',font:{underline:true}},{text:' وہ آبادی جو افغانستان، پاک افغان سرحد سے منسلک اضلاع*، افغان مہاجرین، آئی ڈی پیز، اور ایسے علاقے جہاں پولیو وائرس کی مسلسل تصدیق ہو رہی ہے۔\n* (کراچی، پشاور، خیبر، کوئٹہ، چمن، قلعہ عبداللہ، پشین، ڈی آئی خان، ٹانک، جنوبی و شمالی وزیرستان، بنوں، لکی مروت)\n'},{text:'موبائل آبادی:',font:{underline:true}},{text:' وہ آبادی جو مستقل طور پر آباد نہیں ہوتی اور اپنی جگہ مسلسل بدلتی رہتی ہے مثلاً خانہ بدوش، بھٹہ خشت کے مزدور، موسمی مہاجر، اور اسی طرح کی دیگر متحرک آبادیاں۔'}],{alignment:{horizontal:'center'},font:{size:10}});
   L(17,12,17,22,'تمام یوپیک ممبران مکمل مائیکرو پلان کا تفصیلی جائزہ لیں اور اس بات کی یقین دہانی کریں کہ تمام چھوٹی بڑی آبادیاں اس پلان کا حصہ ہیں۔ اس کے بعد دستخط کریں۔',{font:{size:10}}); put(18,1,18,22,null); C(19,1,20,2,'نام ـ دستخط',{border:false,font:{bold:true,size:16}});
-  [['ضلعی آفیسر:','یونین کونسل سکریٹری:'],['یونین کونسل میڈیکل آفیسر:','علاقے کے معزز شہری:'],['سکول ہیڈ ٹیچر:','امام جامع مسجد:']].forEach(([a,b],i)=>{const start=[3,10,17][i],end=[9,16,22][i]; signature(19,start,end,3,a); signature(20,start,end,3,b);}); outline(1,1,20,22); outline(19,1,20,22); ws.getRow(21).addPageBreak();
+  [['ضلعی آفیسر:','یونین کونسل سکریٹری:'],['یونین کونسل میڈیکل آفیسر:','علاقے کے معزز شہری:'],['سکول ہیڈ ٹیچر:','امام جامع مسجد:']].forEach(([a,b],i)=>{const start=[3,10,17][i],end=[9,16,22][i]; signature(19,start,end,3,a); signature(20,start,end,3,b);}); outline(1,1,20,22); outline(19,1,20,22); if (!includeAdditional) { ws.pageSetup.printArea = 'A1:V20'; return wb; } ws.getRow(21).addPageBreak();
   const last=extrasSection(22,'اضافی ڈیجیٹل معلومات (چھپے ہوئے فارم کا حصہ نہیں)  |  Additional Digital Fields', [['UCMO نمبر (UCMO No.)',d.uciNo],['شناختی کارڈ (CNIC)',d.cnic],['یونین کونسل نمبر (UC No.)',d.ucNumber],['SIA',d.sia],['مہم کی حیثیت (Status)',d.status],['ایک سال سے کم عمر بچے (Under 1 Year)',d.totalUnder1Year],['کل دیہات',d.totalVillages],['نئے شامل کردہ علاقے',d.newRegionsAdded],['پہلے وزٹ کرنے والی ٹیمیں',d.teamsVisitedBefore],['نقشوں میں گھروں والی ٹیمیں',d.teamsWithHHInMaps],['نئے رجسٹرڈ HRMP',d.newHRMPRegistered],['تصدیق شدہ ایریا لسٹیں',d.areaListsVerified]]); ws.pageSetup.printArea=`A1:V${last}`;
   return wb;
 }

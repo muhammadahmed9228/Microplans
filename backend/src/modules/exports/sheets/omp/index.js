@@ -14,6 +14,6 @@ export default {
     if (!records.length) throw new ApiError(404, 'OMP not found.');
     return { records };
   },
-  build(record) { return drawOmp(mapOmp(record)); },
+  build(record, options) { return drawOmp(mapOmp(record), options); },
   filename(record) { const d=mapOmp(record); const safe=v=>String(v || 'unknown').replace(/[^a-z0-9_-]+/gi,'_').slice(0,60); return `OMP_Team${safe(d.teamNo)}_${safe(d.campaignName)}_${Date.now()}.xlsx`; }
 };
