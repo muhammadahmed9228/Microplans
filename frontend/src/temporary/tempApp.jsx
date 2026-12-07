@@ -8,6 +8,9 @@ import Icon from "./Icon";
 
 const base =
   import.meta.env.VITE_TEMP_API_BASE_URL || "http://localhost:8001/api/temp";
+const sessionMarker = "campaign-session-active";
+const hasPreviousSession = () => { try { return localStorage.getItem(sessionMarker) === "1"; } catch { return false; } };
+const setSessionMarker = active => { try { if (active) localStorage.setItem(sessionMarker, "1"); else localStorage.removeItem(sessionMarker); } catch { /* Storage may be unavailable. */ } };
 
 const primaryBtn =
   "inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50";
@@ -46,7 +49,30 @@ export default function TempApp() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [languageHint, setLanguageHint] = useState(false);
   const editorRef = useRef(null);
+
+  useEffect(() => {
+    if (loading || !user || isUrdu) return;
+    try {
+      if (localStorage.getItem("campaign-language-used")) return;
+      if (Date.now() - Number(localStorage.getItem("campaign-language-hint") || 0) < 86400000) return;
+    } catch { return; }
+    const timer = setTimeout(() => {
+      if (document.visibilityState !== "visible") return;
+      setLanguageHint(true);
+      toast.info(t("tempUrduHint"), { autoClose: 10000 });
+      try { localStorage.setItem("campaign-language-hint", String(Date.now())); } catch { /* Storage may be unavailable. */ }
+    }, 30000 + Math.random() * 60000);
+    return () => clearTimeout(timer);
+  }, [loading, user, isUrdu, t]);
+
+  useEffect(() => {
+    if (!languageHint) return;
+    const timer = setTimeout(() => setLanguageHint(false), 10000);
+    return () => clearTimeout(timer);
+  }, [languageHint]);
 
   async function request(path, options = {}) {
     let response;
@@ -64,7 +90,8 @@ export default function TempApp() {
     }
     if (!response.ok) {
       const result = await response.json().catch(() => ({}));
-      if (response.status === 401) {
+      if (response.status === 401 && hasPreviousSession() && !path.startsWith("/auth/")) {
+        setSessionMarker(false);
         window.dispatchEvent(new Event("temp-session-expired"));
       }
       const messageKeys = {
@@ -74,6 +101,7 @@ export default function TempApp() {
         "This sheet has changed. Reload it before saving.": "tempErrorConflict",
         "You cannot create this sheet type.": "tempErrorForbidden",
         "Please save the draft before downloading.": "tempSaveBeforeDownload",
+        "Complete all sheet fields before finalizing.": "tempCompleteBeforeFinalize",
       };
       const key = messageKeys[result.message];
       throw new Error(key ? t(key) : isUrdu ? t("tempGenericError") : result.message || t("tempGenericError"));
@@ -91,8 +119,8 @@ export default function TempApp() {
 
   useEffect(() => {
     request("/session")
-      .then((r) => setUser(r.user))
-      .catch(() => {})
+      .then((r) => { setUser(r.user); setSessionMarker(true); })
+      .catch((error) => { if (error.message === t("tempConnectionError")) report(error.message, true); })
       .finally(() => setLoading(false));
 
     const expire = () => {
@@ -130,6 +158,7 @@ export default function TempApp() {
       const result = await send("/auth/continue", "POST", { cnic });
       if (result.exists) {
         setUser(result.user);
+        setSessionMarker(true);
         setCnic("");
         report(t("tempSignedInNotice"));
       } else {
@@ -145,6 +174,7 @@ export default function TempApp() {
         confirmed: true,
       });
       setUser(result.user);
+      setSessionMarker(true);
       setCnic("");
       setStage("entry");
       report(t("tempAccountCreated"));
@@ -222,9 +252,13 @@ export default function TempApp() {
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={() => i18n.changeLanguage(isUrdu ? "en" : "ur")}
+              onClick={() => {
+                try { localStorage.setItem("campaign-language-used", "1"); } catch { /* Storage may be unavailable. */ }
+                setLanguageHint(false);
+                i18n.changeLanguage(isUrdu ? "en" : "ur");
+              }}
               aria-label={isUrdu ? "Switch to English" : "اردو میں تبدیل کریں"}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              className={`${languageHint && !isUrdu ? "temp-language-glow " : ""}inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50`}
             >
               <span className={!isUrdu ? "text-teal-700" : "text-slate-500"}>
                 EN
@@ -239,18 +273,10 @@ export default function TempApp() {
               <button
                 type="button"
                 disabled={busy}
-                className={secondaryBtn}
-                onClick={() => {
-                  const signOut = () => attempt(async () => {
-                    await request("/auth/logout", { method: "POST" });
-                    setUser(null);
-                    setSheet(null);
-                    setSheets([]);
-                    report(t("tempSignedOutNotice"));
-                  });
-                  if (sheet) editorRef.current?.requestExit(signOut); else signOut();
-                }}
+                className="ms-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-800 transition hover:border-red-400 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-50 sm:ms-4"
+                onClick={() => setConfirmSignOut(true)}
               >
+                <Icon name="signout" />
                 {t("tempSignOut")}
               </button>
             )}
@@ -260,13 +286,14 @@ export default function TempApp() {
 
       <main className={`mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8 ${!loading && !user ? "flex flex-1 items-center justify-center" : "space-y-5"}`}>
         {loading ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs">
+          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs" role="status">
+            <span className="temp-spinner mx-auto mb-3 block" aria-hidden="true" />
             <p className="text-sm font-medium text-slate-600">
               {t("tempLoading")}
             </p>
           </div>
         ) : !user ? (
-          <section className="temp-auth-card relative mx-auto w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+          <section key={stage} className="temp-enter temp-auth-card relative mx-auto w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
             <div className="mb-5">
               <div className="mb-2 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-teal-700">
                 <span>
@@ -321,7 +348,7 @@ export default function TempApp() {
                   disabled={busy}
                   className={`${primaryBtn} min-h-12 w-full text-base`}
                 >
-                  {t("tempContinue")}
+                  {busy && <span className="temp-spinner me-2" aria-hidden="true" />}{t("tempContinue")}
                 </button>
               </form>
             )}
@@ -451,7 +478,7 @@ export default function TempApp() {
                     className={`${primaryBtn} min-h-12 flex-1`}
                     onClick={createUser}
                   >
-                    {t("tempConfirmContinue")}
+                    {busy && <span className="temp-spinner me-2" aria-hidden="true" />}{t("tempConfirmContinue")}
                   </button>
                 </div>
               </div>
@@ -473,7 +500,7 @@ export default function TempApp() {
             report={(msg, isErr) => report(msg, isErr)}
           />
         ) : (
-          <div className="space-y-6">
+          <div className="temp-enter space-y-6">
             {/* User summary banner */}
             <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:px-6">
               <div className="flex items-center gap-3">
@@ -512,11 +539,6 @@ export default function TempApp() {
                       : isAmp
                         ? t("tempMakeAmp")
                         : t("tempMakeOmp");
-                    const desc = isUcmp
-                      ? t("tempUcmpCardDesc")
-                      : isAmp
-                        ? t("tempAmpCardDesc")
-                        : t("tempOmpCardDesc");
                     const accent = isUcmp
                       ? "border-teal-200 bg-teal-700 hover:bg-teal-800"
                       : isAmp
@@ -532,7 +554,6 @@ export default function TempApp() {
                           <span className="inline-block rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold uppercase text-slate-700">
                             {t(`tempSheetName_${type}`)}
                           </span>
-                          <p className="mt-2 text-sm text-slate-600">{desc}</p>
                         </div>
                         <button
                           type="button"
@@ -540,7 +561,7 @@ export default function TempApp() {
                           onClick={() => createSheet(type)}
                           className={`inline-flex min-h-12 w-full items-center justify-center rounded-xl px-5 py-3 text-base font-bold text-white shadow-xs transition disabled:opacity-50 ${accent}`}
                         >
-                          {btnLabel}
+                          {busy && <span className="temp-spinner me-2" aria-hidden="true" />}{btnLabel}
                         </button>
                       </div>
                     );
@@ -665,6 +686,21 @@ export default function TempApp() {
           </div>
         )}
       </main>
+      {confirmSignOut && <ConfirmDialog title={t("tempSignOut")} description={t("tempConfirmSignOut")} onCancel={() => setConfirmSignOut(false)} actions={[
+        { label: t("tempCancel"), onClick: () => setConfirmSignOut(false) },
+        { label: t("tempSignOut"), danger: true, onClick: () => {
+          setConfirmSignOut(false);
+          const signOut = () => attempt(async () => {
+            await request("/auth/logout", { method: "POST" });
+            setSessionMarker(false);
+            setUser(null);
+            setSheet(null);
+            setSheets([]);
+            report(t("tempSignedOutNotice"));
+          });
+          if (sheet) editorRef.current?.requestExit(signOut); else signOut();
+        } },
+      ]} />}
       {pendingDelete && <ConfirmDialog title={t("tempDelete")} description={t("tempConfirmDelete", { sheet: label(pendingDelete) })} onCancel={() => { if (!busy) setPendingDelete(null); }} actions={[{ label: t("tempCancel"), disabled: busy, onClick: () => setPendingDelete(null) }, { label: t("tempDelete"), danger: true, disabled: busy, onClick: () => deleteSheet(pendingDelete) }]} />}
     </div>
   );

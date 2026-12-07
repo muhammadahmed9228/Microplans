@@ -46,10 +46,6 @@ export const TabSetupLocation = () => {
             <option value="G3">G3</option>
           </select>
         </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700">{t("totalHouseholds")}</label>
-          <input type="number" {...register("totalHouseholds")} className="mt-1 w-full px-3 py-2 border rounded-md" />
-        </div>
       </div>
     </div>
   );
@@ -69,6 +65,7 @@ export const TabPopulation = () => {
     <div className="space-y-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 [&_input]:min-h-11 [&_select]:min-h-11">
       <h3 className="text-lg font-semibold border-b pb-2">{t("ompChildrenPopulation")}</h3>
       <div className="grid grid-cols-2 gap-4">
+        <div><label className="block text-sm text-gray-700">{t("totalHouseholds")}</label><input type="number" {...register("totalHouseholds")} className="w-full px-3 py-2 border rounded-md" /></div>
         <div><label className="block text-sm text-gray-700">{t("under1Household")}</label><input type="number" {...register("totalUnder1Year")} className="w-full px-3 py-2 border rounded-md" /></div>
         <div><label className="block text-sm text-gray-700">{t("oneToFiveHousehold")}</label><input type="number" {...register("total1to5Years")} className="w-full px-3 py-2 border rounded-md" /></div>
         <div><label className="block text-sm text-gray-700">{t("schoolMadrasaChildren")}</label><input type="number" {...register("totalSchoolMadrasa")} className="w-full px-3 py-2 border rounded-md" /></div>

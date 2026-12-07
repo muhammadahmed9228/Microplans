@@ -1,4 +1,5 @@
 const paths = {
+  signout: <><path d="M9 4H4v16h5M13 8l4 4-4 4M8 12h12" /></>,
   back: <path d="M15 18l-6-6 6-6" />,
   next: <path d="M9 18l6-6-6-6" />,
   download: <><path d="M12 3v12m-4-4 4 4 4-4" /><path d="M4 17v3h16v-3" /></>,

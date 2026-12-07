@@ -1,7 +1,26 @@
 ﻿import { test, expect } from "@playwright/test";
 import { Buffer } from "node:buffer";
+import { readFile } from "node:fs/promises";
 
-function mockTempApi(page, { initialUser = null, initialSheets = [], failSave = false } = {}) {
+function createPdf() {
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << >> /Contents 4 0 R >>",
+    "<< /Length 0 >>\nstream\n\nendstream",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = objects.map((object, index) => {
+    const offset = Buffer.byteLength(pdf);
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return offset;
+  });
+  const xref = Buffer.byteLength(pdf);
+  pdf += `xref\n0 5\n0000000000 65535 f \n${offsets.map(offset => `${String(offset).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf);
+}
+
+function mockTempApi(page, { initialUser = null, initialSheets = [], failSave = false, invalidDownload = null } = {}) {
   let currentUser = initialUser;
   const sheets = new Map(initialSheets.map((s) => [s._id, s]));
   let seq = initialSheets.length;
@@ -74,17 +93,14 @@ function mockTempApi(page, { initialUser = null, initialSheets = [], failSave = 
       const exportMatch = path.match(/\/sheets\/([^/]+)\/export$/);
       if (exportMatch && method === "POST") {
         calls.exportCount += 1;
-        const existing = sheets.get(exportMatch[1]);
-        void existing;
         return route.fulfill({
           status: 200,
           headers: {
             "access-control-allow-origin": "http://localhost:5173",
             "access-control-allow-credentials": "true",
-            "content-type":
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "content-type": invalidDownload === "excel" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/pdf",
           },
-          body: Buffer.from("PK-mock-xlsx"),
+          body: invalidDownload ? Buffer.from("PK-mock-xlsx") : createPdf(),
         });
       }
 
@@ -132,12 +148,8 @@ const VIEWPORTS = [
 ];
 
 async function switchDay(page, day) {
-  await page.getByRole("button", { name: `Day ${day}` }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible();
-  const keep = dialog.getByRole("button", { name: "Switch without saving" });
-  if (await keep.isVisible()) await keep.click();
-  else await dialog.getByRole("button", { name: "Switch day", exact: true }).click();
+  await page.getByRole("button", { name: new RegExp(`^Day ${day}`) }).click();
+  await expect(page.getByRole("button", { name: new RegExp(`^Day ${day}`) })).toHaveAttribute("aria-pressed", "true");
 }
 
 for (const vp of VIEWPORTS) {
@@ -260,11 +272,17 @@ for (const vp of VIEWPORTS) {
       await expect(page.getByText("Sheet saved and finalized.")).toBeVisible();
       expect(sheets.get("sheet-1").status).toBe("Finalized");
 
-      // Export to Excel
+      // Check the downloaded bytes as well as the file name.
+      const downloadPromise = page.waitForEvent("download");
       await page
         .getByRole("button", { name: "Download", exact: true })
         .click();
-      await expect(page.getByText("Excel file downloaded.")).toBeVisible();
+      const download = await downloadPromise;
+      expect(download.suggestedFilename()).toMatch(new RegExp(`^${type.toUpperCase()}-\\d{4}\\.pdf$`));
+      const bytes = await readFile(await download.path());
+      expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+      expect(bytes.subarray(-1024).toString("latin1")).toContain("%%EOF");
+      await expect(page.getByText("PDF file downloaded.")).toBeVisible();
       expect(calls.exportCount).toBe(1);
 
       // Check no horizontal page overflow in editor
@@ -302,6 +320,7 @@ test("CNIC onboarding, confirmation, Urdu RTL toggle, and sign out", async ({
   await mockTempApi(page);
 
   await page.goto("http://localhost:5173/temp.html");
+  await expect(page.getByText("Your session has expired. Please enter your CNIC again.")).toHaveCount(0);
   const expectCentered = async () => {
     const card = await page.locator("main > section").boundingBox();
     const header = await page.locator("header").boundingBox();
@@ -335,7 +354,34 @@ test("CNIC onboarding, confirmation, Urdu RTL toggle, and sign out", async ({
   await expect(page.getByLabel(/CNIC Number/)).toBeVisible();
 });
 
-test("OMP day change can be cancelled or saved before switching", async ({ page }) => {
+for (const invalidDownload of ["excel", "invalid-pdf"]) {
+  test(`rejects ${invalidDownload} responses instead of downloading a broken PDF`, async ({ page }) => {
+    await mockTempApi(page, {
+      initialUser: { role: "UCMO", cnic: "3520212345671" },
+      invalidDownload,
+    });
+    await page.goto("http://localhost:5173/temp.html");
+    await page.getByRole("button", { name: "Make UCMP" }).click();
+    await page.getByRole("button", { name: "Save draft", exact: true }).click();
+    await expect(page.getByText("Draft saved.")).toBeVisible();
+    let downloads = 0;
+    page.on("download", () => { downloads += 1; });
+    await page.getByRole("button", { name: "Download", exact: true }).click();
+    await expect(page.getByText("The server returned an invalid PDF. Please update or restart the campaign server and try again.")).toBeVisible();
+    expect(downloads).toBe(0);
+  });
+}
+
+test("returning user restores an existing session after reload", async ({ page }) => {
+  await mockTempApi(page, { initialUser: { role: "UCMO", cnic: "3520212345671" } });
+  await page.goto("http://localhost:5173/temp.html");
+  await expect(page.getByRole("button", { name: "Make UCMP" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Make UCMP" })).toBeVisible();
+  await expect(page.getByText("Your session has expired. Please enter your CNIC again.")).toHaveCount(0);
+});
+
+test("OMP day change saves automatically and shows remaining days", async ({ page }) => {
   const { sheets } = await mockTempApi(page, { initialUser: { role: "AIC", cnic: "3520212345671" } });
   await page.goto("http://localhost:5173/temp.html");
   await page.getByRole("button", { name: "Make OMP" }).click();
@@ -344,21 +390,20 @@ test("OMP day change can be cancelled or saved before switching", async ({ page 
   await expect(toolbar.getByRole("button", { name: "Download" })).toBeVisible();
   await page.getByRole("button", { name: "Next Step", exact: true }).click();
   await page.locator('input[name="villageName"]').fill("Saved from day one");
-  await page.getByRole("button", { name: "Day 2" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
-  await expect(page.locator('input[name="villageName"]')).toHaveValue("Saved from day one");
-  await page.getByRole("button", { name: "Day 2" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Save draft and switch" }).click();
+  await switchDay(page, 2);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(sheets.get("sheet-1").data.days[0].villageName).toBe("Saved from day one");
   await expect(toolbar).toContainText("Saved");
   await expect(page.locator('input[name="villageName"]')).toHaveValue("");
-  await page.getByRole("button", { name: "Day 1" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Switch day", exact: true }).click();
+  await switchDay(page, 1);
   await expect(page.locator('input[name="villageName"]')).toHaveValue("Saved from day one");
   await page.locator('input[name="villageName"]').fill("Not saved yet");
   await switchDay(page, 2);
-  await expect(toolbar).toContainText("Unsaved changes");
+  await expect(toolbar).toContainText("Saved");
+  await expect(page.getByText(/3 days still need fields filled/)).toBeVisible();
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("Days 1, 2, 3");
+  await page.getByRole("dialog").getByRole("button", { name: "Continue editing" }).click();
 });
 
 test("OMP stays on the current day when save and switch fails", async ({ page }) => {
@@ -367,11 +412,51 @@ test("OMP stays on the current day when save and switch fails", async ({ page })
   await page.getByRole("button", { name: "Make OMP" }).click();
   await page.getByRole("button", { name: "Next Step", exact: true }).click();
   await page.locator('input[name="villageName"]').fill("Keep this entry");
-  await page.getByRole("button", { name: "Day 2" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Save draft and switch" }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("button", { name: /^Day 2/ }).click();
+  await expect(page.getByText("Could not save the sheet.")).toBeVisible();
   await expect(page.locator('input[name="villageName"]')).toHaveValue("Keep this entry");
-  await expect(page.getByRole("button", { name: "Day 1" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /^Day 1/ })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("OMP households field belongs to children population and switches to Urdu", async ({ page }) => {
+  await mockTempApi(page, { initialUser: { role: "AIC", cnic: "3520212345671" } });
+  await page.goto("http://localhost:5173/temp.html");
+  await page.getByRole("button", { name: "Make OMP" }).click();
+  await page.getByRole("button", { name: "Next Step", exact: true }).click();
+  await expect(page.locator('input[name="totalHouseholds"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "Next Step", exact: true }).click();
+  await page.locator('input[name="totalHouseholds"]').fill("12");
+  await page.locator("header").getByRole("button", { name: "اردو میں تبدیل کریں" }).click();
+  await expect(page.getByText("گھرانوں کی کل تعداد", { exact: true })).toBeVisible();
+  await expect(page.locator('input[name="totalHouseholds"]')).toHaveValue("12");
+});
+
+test("sign out requires confirmation", async ({ page }) => {
+  await mockTempApi(page, { initialUser: { role: "UCMO", cnic: "3520212345671" } });
+  await page.goto("http://localhost:5173/temp.html");
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("button", { name: "Make UCMP" })).toBeVisible();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page.getByLabel(/CNIC Number/)).toBeVisible();
+});
+
+test("Urdu reminder glows in English and stops after language selection", async ({ page }) => {
+  await page.clock.install();
+  await mockTempApi(page, { initialUser: { role: "UCMO", cnic: "3520212345671" } });
+  await page.goto("http://localhost:5173/temp.html");
+  await expect(page.getByRole("button", { name: "Make UCMP" })).toBeVisible();
+  await page.clock.fastForward(91000);
+  await expect(page.getByText(/You can use this app in Urdu/)).toBeVisible();
+  await expect(page.locator(".temp-language-glow")).toBeVisible();
+  await page.locator("header").getByRole("button", { name: "اردو میں تبدیل کریں" }).click();
+  await expect(page.locator(".temp-language-glow")).toHaveCount(0);
+  await page.reload();
+  await page.clock.fastForward(91000);
+  await expect(page.locator(".temp-language-glow")).toHaveCount(0);
+  await expect(page.getByText(/You can use this app in Urdu/)).toHaveCount(0);
 });
 
 test("mobile back warns only for edited sheets and can save or leave unsaved", async ({ page }) => {

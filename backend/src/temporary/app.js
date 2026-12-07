@@ -10,6 +10,8 @@ import ucmp from '../modules/exports/sheets/ucmp/index.js';
 import amp from '../modules/exports/sheets/amp/index.js';
 import omp from '../modules/exports/sheets/omp/index.js';
 import { OMP_TOTAL_FIELDS } from '../modules/omp/omp.totals.js';
+import { isSheetComplete } from './completeness.js';
+import { renderSheetPdf } from './sheetPdf.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -89,6 +91,7 @@ app.put('/api/temp/sheets/:id', wrap(async (req, res) => {
   if (!req.body?.data || typeof req.body.data !== 'object' || Array.isArray(req.body.data)) throw fail(400, 'Invalid sheet data.');
   if (req.body.version !== sheet.version) throw fail(409, 'This sheet has changed. Reload it before saving.');
   const data = req.body.data;
+  if (req.body.status === 'Finalized' && !isSheetComplete(sheet.type, data)) throw fail(400, 'Complete all sheet fields before finalizing.');
   if (sheet.type === 'ucmp' || sheet.type === 'amp') {
     const fields = ['totalHHChildren', 'totalSchoolMadrasaChildren', 'expectedFixedPointChildren', 'expectedTransitPointChildren'];
     if (sheet.type === 'ucmp') fields.unshift('totalBelow5Years');
@@ -106,6 +109,7 @@ app.put('/api/temp/sheets/:id', wrap(async (req, res) => {
 app.patch('/api/temp/sheets/:id/status', wrap(async (req, res) => {
   const sheet = await ownedSheet(req);
   if (!['Draft', 'Finalized'].includes(req.body?.status)) throw fail(400, 'Invalid status.');
+  if (req.body.status === 'Finalized' && !isSheetComplete(sheet.type, sheet.data)) throw fail(400, 'Complete all sheet fields before finalizing.');
   sheet.status = req.body.status;
   sheet.lastUpdatedBy = req.user._id;
   await sheet.save();
@@ -122,10 +126,10 @@ app.post('/api/temp/sheets/:id/export', wrap(async (req, res) => {
     input.totalChildren = values.length ? values.reduce((sum, value) => sum + (Number(value) || 0), 0) : null;
   }
   const workbook = ({ ucmp, amp, omp })[sheet.type].build(input, { includeAdditional: false });
-  const buffer = await workbook.xlsx.writeBuffer();
+  const buffer = renderSheetPdf(workbook);
   await TemporaryVersion.updateOne({ sheetId: sheet._id, version: sheet.version }, { $setOnInsert: { ownerUserId: req.user._id, data: sheet.data, exportedAt: new Date() } }, { upsert: true });
-  res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.set('Content-Disposition', `attachment; filename="${sheet.type.toUpperCase()}-${String(sheet.number).padStart(4, '0')}.xlsx"`);
+  res.set('Content-Type', 'application/pdf');
+  res.set('Content-Disposition', `attachment; filename="${sheet.type.toUpperCase()}-${String(sheet.number).padStart(4, '0')}.pdf"`);
   res.send(Buffer.from(buffer));
 }));
 app.use((err, req, res, next) => {

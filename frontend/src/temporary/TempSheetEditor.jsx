@@ -1,5 +1,5 @@
 import { useImperativeHandle, useState } from "react";
-import { FormProvider, useForm } from "react-hook-form";
+import { FormProvider, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import ManualSnapshot from "./ManualSnapshot";
 import Icon from "./Icon";
@@ -68,13 +68,13 @@ export default function TempSheetEditor({
   label,
   ref,
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [activeTab, setActiveTab] = useState(0);
   const [day, setDay] = useState(0);
   const [days, setDays] = useState(sheet.data?.days || [{}, {}, {}]);
   const [busy, setBusy] = useState(false);
   const [unsavedDays, setUnsavedDays] = useState(false);
-  const [pendingDay, setPendingDay] = useState(null);
+  const [confirmPartialDownload, setConfirmPartialDownload] = useState(false);
   const [pendingExit, setPendingExit] = useState(null);
   const [confirmFinalize, setConfirmFinalize] = useState(false);
 
@@ -85,6 +85,11 @@ export default function TempSheetEditor({
         : sheet.data || {},
   });
   const { isDirty } = methods.formState;
+  const currentValues = useWatch({ control: methods.control });
+  const allDays = [0, 1, 2].map(index => index === day ? onlyDay(currentValues) : days[index] || {});
+  const dayComplete = values => dayFields.every(key => String(values[key] ?? "").trim() !== "");
+  const remainingDays = allDays.map((values, index) => dayComplete(values) ? null : index + 1).filter(Boolean);
+  const daySummary = t("tempOmpDaysRemaining", { count: remainingDays.length, days: remainingDays.join(i18n.resolvedLanguage === "ur" ? "، " : ", ") });
 
   const hasUnsavedChanges = sheet.version <= 1 || isDirty || unsavedDays;
   const requestExit = (action = onBack) => {
@@ -92,7 +97,7 @@ export default function TempSheetEditor({
     else action();
   };
   useImperativeHandle(ref, () => ({ requestExit }));
-  const goToStep = next => { setActiveTab(next); window.scrollTo({ top: 0, behavior: "instant" }); };
+  const goToStep = next => { setActiveTab(next); window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }); };
 
   const switchDay = (next, justSaved = false) => {
     if (next === day) return;
@@ -137,24 +142,35 @@ export default function TempSheetEditor({
     }
   };
 
-  const exportSheet = async () => {
+  const exportSheet = async (confirmed = false) => {
     if (sheet.version <= 1 || isDirty || unsavedDays) {
       report(t("tempSaveBeforeDownload"), true);
       return;
     }
+    if (sheet.type === "omp" && remainingDays.length && !confirmed) {
+      setConfirmPartialDownload(true);
+      return;
+    }
+    setConfirmPartialDownload(false);
     setBusy(true);
     try {
       const blob = await request(`/sheets/${sheet._id}/export`, {
         method: "POST",
         binary: true,
       });
+      const signature = new TextDecoder().decode(await blob.slice(0, 5).arrayBuffer());
+      if (blob.type.split(";")[0].trim().toLowerCase() !== "application/pdf" || signature !== "%PDF-") {
+        throw new Error(t("tempInvalidDownload"));
+      }
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${sheet.type.toUpperCase()}-${String(sheet.number).padStart(4, "0")}.xlsx`;
+      a.download = `${sheet.type.toUpperCase()}-${String(sheet.number).padStart(4, "0")}.pdf`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
-      report(t("tempExcelExported"));
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      report(t("tempPdfDownloaded"));
     } catch (error) {
       report(error.message, true);
     } finally {
@@ -207,7 +223,7 @@ export default function TempSheetEditor({
   const statusText = sheet.status === "Finalized" ? t("tempStatusFinalized") : t("tempStatusDraft");
 
   return (
-    <div className="min-w-0 space-y-4 sm:space-y-5">
+    <div className="temp-enter min-w-0 space-y-4 sm:space-y-5">
       {/* Top breadcrumb & sheet summary */}
       <div className="sticky top-[60px] z-20 -mx-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-4 py-2 shadow-sm backdrop-blur-sm sm:top-[72px] sm:-mx-6 sm:px-6" aria-label={t("tempSheetToolbar")}>
         <button
@@ -238,7 +254,7 @@ export default function TempSheetEditor({
               ? t("tempUnsavedChanges")
               : t("tempSaved")}
           </span>
-          <button type="button" disabled={busy} onClick={exportSheet} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50 sm:text-sm"><Icon name="download" />{t("tempDownload")}</button>
+          <button type="button" disabled={busy} onClick={() => exportSheet()} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50 sm:text-sm"><Icon name="download" />{t("tempDownload")}</button>
         </div>
       </div>
 
@@ -272,6 +288,7 @@ export default function TempSheetEditor({
               <p className="text-xs text-slate-600">
                 {t("tempDaySelectorHint")}
               </p>
+              <p className="mt-2 text-sm font-semibold text-blue-900" role="status">{remainingDays.length ? daySummary : t("tempOmpAllDaysComplete")}</p>
             </div>
             <div className="grid grid-cols-3 gap-2 sm:flex">
               {[0, 1, 2].map((i) => {
@@ -282,7 +299,12 @@ export default function TempSheetEditor({
                     type="button"
                     aria-pressed={active}
                     disabled={busy}
-                    onClick={() => { if (i !== day) setPendingDay(i); }}
+                    onClick={async () => {
+                      if (i === day) return;
+                      if (isDirty || unsavedDays) {
+                        if (await save(methods.getValues())) switchDay(i, true);
+                      } else switchDay(i);
+                    }}
                     className={`min-h-11 rounded-xl border px-4 py-2 text-sm font-bold transition ${
                       active
                         ? "border-blue-700 bg-blue-700 text-white shadow-xs"
@@ -290,6 +312,7 @@ export default function TempSheetEditor({
                     }`}
                   >
                     {t("tempDayLabel", { day: i + 1 })}
+                    <span className="mt-0.5 block text-[10px] font-normal">{t(dayComplete(allDays[i]) ? "tempDayComplete" : Object.values(allDays[i]).some(value => String(value ?? "").trim()) ? "tempDayStarted" : "tempDayEmpty")}</span>
                   </button>
                 );
               })}
@@ -354,7 +377,7 @@ export default function TempSheetEditor({
             </nav>
 
             {/* Active Step Form Content */}
-            <div className="temp-sheet-content min-w-0 bg-slate-50/40 p-3 sm:p-6">
+            <div key={activeTab} className="temp-enter temp-sheet-content min-w-0 bg-slate-50/40 p-3 sm:p-6">
               {tabs[activeTab].content}
             </div>
 
@@ -391,7 +414,7 @@ export default function TempSheetEditor({
                     disabled={busy}
                     className={`col-span-2 inline-flex min-h-11 items-center justify-center rounded-xl px-5 py-2.5 text-sm font-bold shadow-xs transition disabled:opacity-50 sm:col-span-1 ${theme.primaryBtn}`}
                   >
-                    {busy ? t("saving") : t("saveDraft")}
+                    {busy ? <><span className="temp-spinner me-2" aria-hidden="true" />{t("saving")}</> : t("saveDraft")}
                   </button>
 
                   <button
@@ -409,10 +432,9 @@ export default function TempSheetEditor({
           </form>
         </FormProvider>
       </div>
-      {pendingDay !== null && <ConfirmDialog title={t("tempSwitchDayTitle", { day: pendingDay + 1 })} description={t(hasUnsavedChanges ? "tempSwitchDayUnsaved" : "tempSwitchDaySaved")} onCancel={() => { if (!busy) setPendingDay(null); }} actions={[
-        { label: t("tempCancel"), disabled: busy, onClick: () => setPendingDay(null) },
-        { label: t(hasUnsavedChanges ? "tempSwitchKeepEditing" : "tempSwitchDayConfirm"), disabled: busy, onClick: () => { switchDay(pendingDay); setPendingDay(null); } },
-        ...(hasUnsavedChanges ? [{ label: busy ? t("saving") : t("tempSaveAndSwitch"), primary: true, disabled: busy, onClick: async () => { if (await save(methods.getValues())) { switchDay(pendingDay, true); setPendingDay(null); } } }] : []),
+      {confirmPartialDownload && <ConfirmDialog title={t("tempOmpPartialTitle")} description={`${daySummary} ${t("tempOmpPartialDescription")}`} onCancel={() => setConfirmPartialDownload(false)} actions={[
+        { label: t("tempContinueEditing"), onClick: () => setConfirmPartialDownload(false) },
+        { label: t("tempDownloadPartial"), primary: true, onClick: () => exportSheet(true) },
       ]} />}
       {confirmFinalize && <ConfirmDialog title={t("tempFinalizeSheet")} description={t("tempConfirmFinalize")} onCancel={() => { if (!busy) setConfirmFinalize(false); }} actions={[
         { label: t("tempCancel"), disabled: busy, onClick: () => setConfirmFinalize(false) },

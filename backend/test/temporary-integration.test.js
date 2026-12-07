@@ -3,12 +3,11 @@ import assert from 'node:assert/strict';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import { randomInt } from 'node:crypto';
-import ExcelJS from 'exceljs';
 import { app } from '../src/temporary/app.js';
 import { TemporaryUser, TemporarySheet, TemporaryVersion } from '../src/temporary/models.js';
 
 dotenv.config({ quiet: true });
-test('temporary API authentication, ownership, drafts, role and Excel', { skip: process.env.TEMP_INTEGRATION !== '1' }, async () => {
+test('temporary API authentication, ownership, drafts, role and PDF', { skip: process.env.TEMP_INTEGRATION !== '1' }, async () => {
   assert.ok(process.env.TEMP_MONGODB_URI && process.env.TEMP_JWT_SECRET);
   await mongoose.connect(process.env.TEMP_MONGODB_URI);
   await Promise.all([TemporaryUser.init(), TemporarySheet.init(), TemporaryVersion.init()]);
@@ -19,6 +18,14 @@ test('temporary API authentication, ownership, drafts, role and Excel', { skip: 
     const response = await fetch(base + path, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(cookie ? { cookie } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const json = response.headers.get('content-type')?.includes('json') ? await response.json() : null;
     return { response, json, cookie: response.headers.get('set-cookie')?.split(';')[0] };
+  };
+  const assertPdf = async result => {
+    assert.equal(result.response.status, 200);
+    assert.match(result.response.headers.get('content-type'), /^application\/pdf/);
+    assert.match(result.response.headers.get('content-disposition'), /\.pdf"/);
+    const bytes = Buffer.from(await result.response.arrayBuffer());
+    assert.equal(bytes.subarray(0, 5).toString(), '%PDF-');
+    assert.ok(bytes.subarray(-1024).toString('latin1').includes('%%EOF'));
   };
   const newCnic = async () => { let cnic; do { cnic = String(randomInt(1_000_000, 9_999_999)) + String(randomInt(100_000, 999_999)); } while (await TemporaryUser.exists({ normalizedCnic: cnic })); return cnic; };
   try {
@@ -38,7 +45,7 @@ test('temporary API authentication, ownership, drafts, role and Excel', { skip: 
     assert.equal(ucmp.response.status, 201);
     assert.equal((await call(`/sheets/${ucmp.json._id}/export`, 'POST', null, u.cookie)).response.status, 409);
     assert.equal((await call(`/sheets/${ucmp.json._id}`, 'PUT', { version: ucmp.json.version, data: { campaignName: 'UC test', totalUnder1Year: '2', totalBelow5Years: '3' } }, u.cookie)).json.data.totalChildren, 3);
-    assert.equal((await call(`/sheets/${ucmp.json._id}/export`, 'POST', null, u.cookie)).response.status, 200);
+    await assertPdf(await call(`/sheets/${ucmp.json._id}/export`, 'POST', null, u.cookie));
     const acnic = await newCnic();
     const [a, duplicate] = await Promise.all([call('/auth/create', 'POST', { cnic: acnic, role: 'AIC', confirmed: true }), call('/auth/create', 'POST', { cnic: acnic, role: 'UCMO', confirmed: true })]);
     assert.deepEqual([a.response.status, duplicate.response.status].sort(), [201,409]);
@@ -59,9 +66,8 @@ test('temporary API authentication, ownership, drafts, role and Excel', { skip: 
     assert.equal(saved.response.status, 200);
     assert.equal((await call(`/sheets/${first.json._id}`, 'GET', null, winner.cookie)).json.data.campaignName, 'Test campaign');
     const finalized = await call(`/sheets/${first.json._id}`, 'PUT', { version: saved.json.version, status: 'Finalized', data: { campaignName: 'Finalized content' } }, winner.cookie);
-    assert.equal(finalized.json.status, 'Finalized');
-    assert.equal(finalized.json.data.campaignName, 'Finalized content');
-    const changed = await call(`/sheets/${first.json._id}`, 'PUT', { version: finalized.json.version, data: { campaignName: 'Updated' } }, winner.cookie);
+    assert.equal(finalized.response.status, 400);
+    const changed = await call(`/sheets/${first.json._id}`, 'PUT', { version: saved.json.version, data: { campaignName: 'Updated' } }, winner.cookie);
     assert.equal(changed.json.status, 'Draft');
     assert.equal((await call(`/sheets/${first.json._id}/export`, 'POST', null, winner.cookie)).response.status, 200);
     assert.equal(await TemporaryVersion.countDocuments({ sheetId: first.json._id }), 1);
@@ -75,7 +81,7 @@ test('temporary API authentication, ownership, drafts, role and Excel', { skip: 
     const actualAmp = await call('/sheets', 'POST', { type: 'amp' }, actualAic.cookie);
     assert.equal(actualAmp.response.status, 201);
     assert.equal((await call(`/sheets/${actualAmp.json._id}`, 'PUT', { version: actualAmp.json.version, data: { totalHHChildren: '4', totalSchoolMadrasaChildren: '5' } }, actualAic.cookie)).json.data.totalChildren, 9);
-    assert.equal((await call(`/sheets/${actualAmp.json._id}/export`, 'POST', null, actualAic.cookie)).response.status, 200);
+    await assertPdf(await call(`/sheets/${actualAmp.json._id}/export`, 'POST', null, actualAic.cookie));
     assert.equal((await call('/sheets', 'POST', { type: 'omp' }, u.cookie)).response.status, 403);
     const omp = await call('/sheets', 'POST', { type: 'omp' }, actualAic.cookie);
     const ompData = { header: { campaignName: 'Manual test', teamNo: '42' }, days: [
@@ -88,15 +94,8 @@ test('temporary API authentication, ownership, drafts, role and Excel', { skip: 
     assert.equal((await call(`/sheets/${omp.json._id}`, 'GET', null, actualAic.cookie)).json.data.days[1].villageName, 'Village B');
     assert.equal((await call(`/sheets/${omp.json._id}`, 'PUT', { version: savedOmp.json.version, data: {} }, u.cookie)).response.status, 404);
     const exported = await call(`/sheets/${omp.json._id}/export`, 'POST', null, actualAic.cookie);
-    assert.equal(exported.response.status, 200);
-    const workbook = await new ExcelJS.Workbook().xlsx.load(Buffer.from(await exported.response.arrayBuffer()));
-    const worksheet = workbook.worksheets[0];
-    assert.equal(worksheet.getCell('A5').value, '42');
-    assert.equal(worksheet.getCell('E5').value, 'Village A');
-    assert.equal(worksheet.getCell('E9').value, 'Village B');
-    assert.equal(worksheet.getCell('E13').value, 'Village C');
-    assert.equal(worksheet.getCell('L18').value, 60);
-    assert.equal((await call(`/sheets/${omp.json._id}/status`, 'PATCH', { status: 'Finalized' }, actualAic.cookie)).json.status, 'Finalized');
+    await assertPdf(exported);
+    assert.equal((await call(`/sheets/${omp.json._id}/status`, 'PATCH', { status: 'Finalized' }, actualAic.cookie)).response.status, 400);
     ompData.days[0].totalHouseholds = '15';
     const editedOmp = await call(`/sheets/${omp.json._id}`, 'PUT', { version: savedOmp.json.version, data: ompData }, actualAic.cookie);
     assert.equal(editedOmp.json.status, 'Draft');

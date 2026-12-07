@@ -175,7 +175,7 @@ export const TabPopulationsTeams = ({ temporary = false }) => {
           />
         </div>}
         <div>
-          <label className="text-sm text-gray-700">{label("c) Below 5 Years")}</label>
+          <label className="text-sm text-gray-700">{label("c) Below 5 Years Children")}</label>
           <input
             type="number"
             {...register("totalBelow5Years")}
@@ -216,7 +216,7 @@ export const TabPopulationsTeams = ({ temporary = false }) => {
         </div>
 
         <div className="col-span-full bg-teal-50 p-4 rounded-lg flex flex-wrap justify-between items-center gap-2 border border-teal-200">
-          <span className="font-medium text-gray-700">{label("h) Total (Calculated Preview):")}</span>
+          <span className="font-medium text-gray-700">{label("h) Total (c+d+e+f+g):")}</span>
           <span className="text-lg font-bold text-blue-600">{h}</span>
         </div>
       </div>
@@ -226,7 +226,7 @@ export const TabPopulationsTeams = ({ temporary = false }) => {
       <h3 className="text-lg font-semibold border-b pb-2">{label("Section 7: Teams & Vaccines Carriers")}</h3>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
         <div>
-          <label className="text-sm text-gray-700">{label("Total Mobile")}</label>
+          <label className="text-sm text-gray-700">{label("Total Mobile Teams")}</label>
           <input
             type="number"
             {...register("totalMobileTeams")}
@@ -234,7 +234,7 @@ export const TabPopulationsTeams = ({ temporary = false }) => {
           />
         </div>
         <div>
-          <label className="text-sm text-gray-700">{label("Total Fixed")}</label>
+          <label className="text-sm text-gray-700">{label("Total Fixed Teams")}</label>
           <input
             type="number"
             {...register("totalFixedTeams")}
@@ -242,7 +242,7 @@ export const TabPopulationsTeams = ({ temporary = false }) => {
           />
         </div>
         <div>
-          <label className="text-sm text-gray-700">{label("Total Transit")}</label>
+          <label className="text-sm text-gray-700">{label("Total Transit Teams")}</label>
           <input
             type="number"
             {...register("totalTransitTeams")}
@@ -358,7 +358,7 @@ export const TabLogistics = () => {
       <h3 className="text-lg font-semibold border-b pb-2">{label("Section 10: Mobile Teams Attributes")}</h3>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
         <div>
-          <label className="block text-sm text-gray-700">{label("Teams w/ Govt Person")}</label>
+          <label className="block text-sm text-gray-700">{label("How many Teams with a Govt Person")}</label>
           <input
             type="number"
             {...register("mobileGovtPerson")}
@@ -366,7 +366,7 @@ export const TabLogistics = () => {
           />
         </div>
         <div>
-          <label className="block text-sm text-gray-700">{label("Teams w/ Female Member")}</label>
+          <label className="block text-sm text-gray-700">{label("How many Teams with a Female Member")}</label>
           <input
             type="number"
             {...register("mobileFemaleMember")}
@@ -374,7 +374,7 @@ export const TabLogistics = () => {
           />
         </div>
         <div>
-          <label className="block text-sm text-gray-700">{label("Teams w/ Local Person")}</label>
+          <label className="block text-sm text-gray-700">{label("How many Teams with a Local Person")}</label>
           <input
             type="number"
             {...register("mobileLocalPerson")}
@@ -382,7 +382,7 @@ export const TabLogistics = () => {
           />
         </div>
         <div>
-          <label className="block text-sm text-gray-700">{label("High Attention (HRMP) Total")}</label>
+          <label className="block text-sm text-gray-700">{label("How many High Attention (HRMP) Total")}</label>
           <input
             type="number"
             {...register("highAttentionHRMPTotal")}
