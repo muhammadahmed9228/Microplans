@@ -147,6 +147,23 @@ const VIEWPORTS = [
   { name: "mobile", width: 390, height: 844 },
 ];
 
+for (const [role, type] of [["UCMO", "UCMP"], ["AIC", "AMP"]]) {
+  for (const value of ["true", "false"]) {
+    test(`${type} saves and restores both-adults selection ${value}`, async ({ page }) => {
+      const { sheets } = await mockTempApi(page, { initialUser: { role, cnic: "3520212345671" } });
+      await page.goto("http://localhost:5173/temp.html");
+      await page.getByRole("button", { name: `Make ${type}` }).click();
+      await page.getByRole("button", { name: /^3\./ }).click();
+      await page.locator('select[name="bothAdults"]').selectOption(value);
+      await page.getByRole("button", { name: /^4\./ }).click();
+      await page.getByRole("button", { name: "Save Draft", exact: true }).click();
+      await expect.poll(() => sheets.get("sheet-1")?.data?.bothAdults).toBe(value === "true");
+      await page.getByRole("button", { name: /^3\./ }).click();
+      await expect(page.locator('select[name="bothAdults"]')).toHaveValue(value);
+    });
+  }
+}
+
 async function switchDay(page, day) {
   await page.getByRole("button", { name: new RegExp(`^Day ${day}`) }).click();
   await expect(page.getByRole("button", { name: new RegExp(`^Day ${day}`) })).toHaveAttribute("aria-pressed", "true");
@@ -390,7 +407,9 @@ test("OMP day change saves automatically and shows remaining days", async ({ pag
   await expect(toolbar.getByRole("button", { name: "Download" })).toBeVisible();
   await page.getByRole("button", { name: "Next Step", exact: true }).click();
   await page.locator('input[name="villageName"]').fill("Saved from day one");
+  await page.getByRole("button", { name: "Next Step", exact: true }).click();
   await switchDay(page, 2);
+  await expect(page.getByRole("navigation", { name: "Sheet steps" }).getByRole("button", { name: /^2\./ })).toHaveAttribute("aria-current", "step");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(sheets.get("sheet-1").data.days[0].villageName).toBe("Saved from day one");
   await expect(toolbar).toContainText("Saved");
@@ -412,11 +431,42 @@ test("OMP stays on the current day when save and switch fails", async ({ page })
   await page.getByRole("button", { name: "Make OMP" }).click();
   await page.getByRole("button", { name: "Next Step", exact: true }).click();
   await page.locator('input[name="villageName"]').fill("Keep this entry");
+  await page.getByRole("button", { name: "Next Step", exact: true }).click();
   await page.getByRole("button", { name: /^Day 2/ }).click();
   await expect(page.getByText("Could not save the sheet.")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Sheet steps" }).getByRole("button", { name: /^3\./ })).toHaveAttribute("aria-current", "step");
+  await page.getByRole("button", { name: "Previous Step", exact: true }).click();
   await expect(page.locator('input[name="villageName"]')).toHaveValue("Keep this entry");
   await expect(page.getByRole("button", { name: /^Day 1/ })).toHaveAttribute("aria-pressed", "true");
 });
+
+for (const [role, type] of [["UCMO", "UCMP"], ["AIC", "AMP"], ["AIC", "OMP"]]) {
+  for (const language of ["en", "ur"]) {
+    test(`mobile ${type} keeps the active step fully visible in ${language}`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 800 });
+      await mockTempApi(page, { initialUser: { role, cnic: "3520212345671" } });
+      await page.goto("http://localhost:5173/temp.html");
+      if (language === "ur") await page.locator("header button").first().click();
+      await page.getByRole("button", { name: new RegExp(type) }).first().click();
+      const navigation = page.getByRole("navigation", { name: language === "ur" ? "شیٹ کے مراحل" : "Sheet steps" });
+      const current = navigation.locator('[aria-current="step"]');
+      const assertVisibleStep = async () => {
+        await expect.poll(() => current.evaluate(button => {
+          const item = button.getBoundingClientRect();
+          const container = button.parentElement.getBoundingClientRect();
+          return item.left >= container.left - 1 && item.right <= container.right + 1;
+        })).toBe(true);
+      };
+      await assertVisibleStep();
+      for (let step = 1; step < 4; step++) {
+        await page.getByRole("button", { name: language === "ur" ? "اگلا مرحلہ" : "Next Step", exact: true }).click();
+        await assertVisibleStep();
+      }
+      await page.getByRole("button", { name: language === "ur" ? "پچھلا مرحلہ" : "Previous Step", exact: true }).click();
+      await assertVisibleStep();
+    });
+  }
+}
 
 test("OMP households field belongs to children population and switches to Urdu", async ({ page }) => {
   await mockTempApi(page, { initialUser: { role: "AIC", cnic: "3520212345671" } });
@@ -518,6 +568,19 @@ for (const [role, type, heading] of [["UCMO", "UCMP", "مہم اور انتظا�
   });
 }
 
+test("UCMP section 6 totals only household, school, fixed and transit children", async ({ page }) => {
+  await mockTempApi(page, { initialUser: { role: "UCMO", cnic: "3520212345671" } });
+  await page.goto("http://localhost:5173/temp.html");
+  await page.getByRole("button", { name: "Make UCMP" }).click();
+  await page.getByRole("button", { name: "Next Step", exact: true }).click();
+  for (const [name, value] of Object.entries({ totalBelow5Years: "100", totalHHChildren: "1", totalSchoolMadrasaChildren: "2", expectedFixedPointChildren: "3", expectedTransitPointChildren: "4" })) {
+    await page.locator(`input[name="${name}"]`).fill(value);
+  }
+  await expect(page.getByText("h) Total (d+e+f+g):").locator("..")).toContainText("10");
+  await page.locator('input[name="totalBelow5Years"]').fill("200");
+  await expect(page.getByText("h) Total (d+e+f+g):").locator("..")).toContainText("10");
+});
+
 test("UCMP sections and fields use Urdu labels throughout the form", async ({ page }) => {
   await mockTempApi(page, { initialUser: { role: "UCMO", cnic: "3520212345671" } });
   await page.goto("http://localhost:5173/temp.html");
@@ -534,6 +597,20 @@ test("UCMP sections and fields use Urdu labels throughout the form", async ({ pa
   await expect(page.getByRole("heading", { name: /سیکشن ۸:/ })).toBeVisible();
   await page.getByRole("button", { name: "اگلا مرحلہ" }).click();
   await expect(page.getByRole("heading", { name: /سیکشن ۱۲:/ })).toBeVisible();
+});
+
+test("Urdu keyboard tip appears below the navigation", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.clock.install();
+  await mockTempApi(page, { initialUser: { role: "AIC", cnic: "3520212345671" } });
+  await page.goto("http://localhost:5173/temp.html");
+  await expect(page.getByRole("button", { name: "Make OMP" })).toBeVisible();
+  await page.clock.fastForward(300001);
+  const tip = page.getByText("You can also make microplans using an Urdu keyboard.");
+  await expect(tip).toBeVisible();
+  const header = await page.locator("header").boundingBox();
+  const notification = await tip.boundingBox();
+  expect(notification.y).toBeGreaterThanOrEqual(header.y + header.height);
 });
 
 test("success and error notifications use themed colors and can be dismissed", async ({ page }) => {

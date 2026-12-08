@@ -74,6 +74,19 @@ export default function TempApp() {
     return () => clearTimeout(timer);
   }, [languageHint]);
 
+  useEffect(() => {
+    if (loading || !user) return;
+    try {
+      if (Date.now() - Number(localStorage.getItem("campaign-keyboard-hint") || 0) < 86400000) return;
+    } catch { return; }
+    const timer = setTimeout(() => {
+      if (document.visibilityState !== "visible") return;
+      toast.info(t("tempUrduKeyboardHint"), { position: "bottom-center", autoClose: 10000 });
+      try { localStorage.setItem("campaign-keyboard-hint", String(Date.now())); } catch { /* Storage may be unavailable. */ }
+    }, 120000 + Math.random() * 180000);
+    return () => clearTimeout(timer);
+  }, [loading, user, t]);
+
   async function request(path, options = {}) {
     let response;
     try {

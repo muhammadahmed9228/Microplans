@@ -1,4 +1,4 @@
-import { useImperativeHandle, useState } from "react";
+import { useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import ManualSnapshot from "./ManualSnapshot";
@@ -70,6 +70,7 @@ export default function TempSheetEditor({
 }) {
   const { t, i18n } = useTranslation();
   const [activeTab, setActiveTab] = useState(0);
+  const stepsRef = useRef(null);
   const [day, setDay] = useState(0);
   const [days, setDays] = useState(sheet.data?.days || [{}, {}, {}]);
   const [busy, setBusy] = useState(false);
@@ -99,6 +100,21 @@ export default function TempSheetEditor({
   useImperativeHandle(ref, () => ({ requestExit }));
   const goToStep = next => { setActiveTab(next); window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }); };
 
+  useLayoutEffect(() => {
+    const revealCurrentStep = () => {
+      const container = stepsRef.current;
+      const current = container?.querySelector('[aria-current="step"]');
+      if (!current) return;
+      const bounds = container.getBoundingClientRect();
+      const button = current.getBoundingClientRect();
+      const offset = button.left < bounds.left ? button.left - bounds.left : button.right > bounds.right ? button.right - bounds.right : 0;
+      if (offset) container.scrollBy({ left: offset, behavior: "instant" });
+    };
+    revealCurrentStep();
+    window.addEventListener("resize", revealCurrentStep);
+    return () => window.removeEventListener("resize", revealCurrentStep);
+  }, [activeTab, i18n.resolvedLanguage]);
+
   const switchDay = (next, justSaved = false) => {
     if (next === day) return;
     if (isDirty && !justSaved) setUnsavedDays(true);
@@ -107,12 +123,16 @@ export default function TempSheetEditor({
     setDays(copy);
     methods.reset({ ...methods.getValues(), ...onlyDay(copy[next] || {}) });
     setDay(next);
+    goToStep(1);
   };
 
   const save = async (values, status = "Draft") => {
     setBusy(true);
     try {
       let data = values;
+      if ((sheet.type === "ucmp" || sheet.type === "amp") && (values.bothAdults === "true" || values.bothAdults === "false")) {
+        data = { ...values, bothAdults: values.bothAdults === "true" };
+      }
       if (sheet.type === "omp") {
         const copy = [...days];
         copy[day] = onlyDay(values);
@@ -353,7 +373,7 @@ export default function TempSheetEditor({
                 />
               </div>
 
-              <div className="-mx-1 mt-3.5 flex gap-2 overflow-x-auto px-1 pb-1 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0 md:pb-0">
+              <div ref={stepsRef} className="-mx-1 mt-3.5 flex gap-2 overflow-x-auto px-1 pb-1 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0 md:pb-0">
                 {tabs.map((tab, i) => {
                   const isCurrent = activeTab === i;
                   return (

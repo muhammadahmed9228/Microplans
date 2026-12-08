@@ -6,7 +6,7 @@ import ucmp from '../src/modules/exports/sheets/ucmp/index.js';
 import { buildExcelWorkbook } from '../src/utils/excelExport.js';
 
 test('UCMP workbook preserves populated values, blank fields and print layout after serialization', async () => {
-  const workbook = ucmp.build({ campaignName: 'Campaign 2026', campaign: { startDate: '2027-01-01' }, uci: { uciNo: '7', username: '123', ucNumber: '2' }, totalMobileTeams: '2', totalFixedTeams: 3, totalTransitTeams: 1, bothAdults: false, vitaminARed: 10, totalChildren: 99, teamsRequiringSpecialAttention: 3, vaccineCarrierRequired: '5', vaccineCarrierAvailable: 0 });
+  const workbook = ucmp.build({ campaignName: 'Campaign 2026', campaign: { startDate: '2027-01-01' }, uci: { uciNo: '7', username: '123', ucNumber: '2' }, totalMobileTeams: '2', totalFixedTeams: 3, totalTransitTeams: 1, bothAdults: false, vitaminARed: 10, totalChildren: 99, totalBelow5Years: 50, totalHHChildren: 1, totalSchoolMadrasaChildren: 2, expectedFixedPointChildren: 3, expectedTransitPointChildren: 4, teamsRequiringSpecialAttention: 3, vaccineCarrierRequired: '5', vaccineCarrierAvailable: 0 });
   const buffer = await workbook.xlsx.writeBuffer();
   const restored = await new ExcelJS.Workbook().xlsx.load(buffer);
   const ws = restored.worksheets[0];
@@ -16,7 +16,7 @@ test('UCMP workbook preserves populated values, blank fields and print layout af
   assert.equal(ws.getCell('Q1').value, '__ / __ / 2027');
   assert.equal(ws.getCell('C8').value, 6);
   assert.equal(ws.getCell('D15').value, 'نہیں');
-  assert.equal(ws.getCell('V6').value, 99);
+  assert.equal(ws.getCell('V6').value, 10);
   assert.equal(ws.getCell('T9').value, 10);
   assert.equal(ws.getCell('M8').value, 3);
   assert.equal(ws.getCell('P8').value, 5);

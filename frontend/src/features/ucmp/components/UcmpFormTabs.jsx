@@ -145,13 +145,11 @@ export const TabPopulationsTeams = ({ temporary = false }) => {
   const label = (text) => ucmpLabels[text] || text;
 
   // Dynamic client-side calculation preview (backend remains authoritative[span_1](start_span)[span_1](end_span))
-  const b = Number(watch("totalUnder1Year")) || 0;
-  const c = Number(watch("totalBelow5Years")) || 0;
   const d = Number(watch("totalHHChildren")) || 0;
   const e = Number(watch("totalSchoolMadrasaChildren")) || 0;
   const f = Number(watch("expectedFixedPointChildren")) || 0;
   const g = Number(watch("expectedTransitPointChildren")) || 0;
-  const h = (temporary ? 0 : b) + c + d + e + f + g;
+  const h = d + e + f + g;
 
   return (
     <div className="space-y-6">
@@ -216,7 +214,7 @@ export const TabPopulationsTeams = ({ temporary = false }) => {
         </div>
 
         <div className="col-span-full bg-teal-50 p-4 rounded-lg flex flex-wrap justify-between items-center gap-2 border border-teal-200">
-          <span className="font-medium text-gray-700">{label("h) Total (c+d+e+f+g):")}</span>
+          <span className="font-medium text-gray-700">{label("h) Total (d+e+f+g):")}</span>
           <span className="text-lg font-bold text-blue-600">{h}</span>
         </div>
       </div>
@@ -465,7 +463,7 @@ export const TabSocial = () => {
           />
         </div>
         <div>
-          <label className="block text-sm text-gray-700">{label("High/Higher Secondary Schools")}</label>
+          <label className="block text-sm text-gray-700">{label("Total High/Higher Secondary Schools")}</label>
           <input
             type="number"
             {...register("totalHighSchools")}
@@ -473,7 +471,7 @@ export const TabSocial = () => {
           />
         </div>
         <div>
-          <label className="block text-sm text-gray-700">{label("Schools/Madrasas (Below 5y)")}</label>
+          <label className="block text-sm text-gray-700">{label("Total how many Schools/Madrasas in which under 5 years children studying.")}</label>
           <input
             type="number"
             {...register("totalSchoolsMadrasasBelow5")}
@@ -487,7 +485,7 @@ export const TabSocial = () => {
       <h3 className="text-lg font-semibold border-b pb-2">{label("Section 13: Left in Past Campaign")}</h3>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
         <div>
-          <label className="block text-sm text-gray-700">{label("Unvaccinated Last Campaign")}</label>
+          <label className="block text-sm text-gray-700">{label("Total how many Unvaccinated Children left in Last Campaign")}</label>
           <input
             type="number"
             {...register("unvaccinatedLastCampaign")}
@@ -495,7 +493,7 @@ export const TabSocial = () => {
           />
         </div>
         <div>
-          <label className="block text-sm text-gray-700">{label("Unvaccinated (2+ Campaigns)")}</label>
+          <label className="block text-sm text-gray-700">{label("Total how many Unvaccinated Children left from past 2+ Campaign")}</label>
           <input
             type="number"
             {...register("unvaccinatedPastTwoCampaigns")}
@@ -517,7 +515,7 @@ export const TabSocial = () => {
           />
         </div>
         <div>
-          <label className="block text-sm text-gray-700">{label("Protected After Last Campaign")}</label>
+          <label className="block text-sm text-gray-700">{label("How many zero-dose children were vaccinated after the last campaign?")}</label>
           <input
             type="number"
             {...register("protectedVaccinationsAfterLast")}

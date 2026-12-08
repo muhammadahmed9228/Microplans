@@ -44,7 +44,7 @@ test('temporary API authentication, ownership, drafts, role and PDF', { skip: pr
     const ucmp = await call('/sheets', 'POST', { type: 'ucmp' }, u.cookie);
     assert.equal(ucmp.response.status, 201);
     assert.equal((await call(`/sheets/${ucmp.json._id}/export`, 'POST', null, u.cookie)).response.status, 409);
-    assert.equal((await call(`/sheets/${ucmp.json._id}`, 'PUT', { version: ucmp.json.version, data: { campaignName: 'UC test', totalUnder1Year: '2', totalBelow5Years: '3' } }, u.cookie)).json.data.totalChildren, 3);
+    assert.equal((await call(`/sheets/${ucmp.json._id}`, 'PUT', { version: ucmp.json.version, data: { campaignName: 'UC test', totalUnder1Year: '2', totalBelow5Years: '30', totalHHChildren: '1', totalSchoolMadrasaChildren: '2', expectedFixedPointChildren: '3', expectedTransitPointChildren: '4' } }, u.cookie)).json.data.totalChildren, 10);
     await assertPdf(await call(`/sheets/${ucmp.json._id}/export`, 'POST', null, u.cookie));
     const acnic = await newCnic();
     const [a, duplicate] = await Promise.all([call('/auth/create', 'POST', { cnic: acnic, role: 'AIC', confirmed: true }), call('/auth/create', 'POST', { cnic: acnic, role: 'UCMO', confirmed: true })]);

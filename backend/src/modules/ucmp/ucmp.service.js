@@ -2,9 +2,12 @@ import { UCMP } from "./ucmp.model.js";
 import { Campaign } from "../campaigns/campaign.model.js";
 import { UCI } from "../users/uci.model.js";
 import { ApiError } from "../../utils/ApiError.js";
+import { calculateUcmpChildren, ucmpChildrenFields } from "./ucmp.total.js";
 
 export const getUCMPData = async (campaignId, uciId) => {
-    return await UCMP.findOne({ campaign: campaignId, uci: uciId });
+    const ucmp = await UCMP.findOne({ campaign: campaignId, uci: uciId });
+    if (ucmp) ucmp.totalChildren = calculateUcmpChildren(ucmp) ?? 0;
+    return ucmp;
 };
 
 export const saveUCMPDraft = async (campaignId, uciId, payload) => {
@@ -47,14 +50,9 @@ export const saveUCMPDraft = async (campaignId, uciId, payload) => {
         uciPhoneNo: uci.phoneNumber,
     };
 
-    // Calculate Section 6 Total (b+c+d+e+f+g) server-side[cite: 1]
-    const b = Number(payload.totalUnder1Year) || 0;
-    const c = Number(payload.totalBelow5Years) || 0;
-    const d = Number(payload.totalHHChildren) || 0;
-    const e = Number(payload.totalSchoolMadrasaChildren) || 0;
-    const f = Number(payload.expectedFixedPointChildren) || 0;
-    const g = Number(payload.expectedTransitPointChildren) || 0;
-    const totalChildren = b + c + d + e + f + g;
+    // Include existing values when a draft update supplies only some fields.
+    const totalInputs = Object.fromEntries(ucmpChildrenFields.map(field => [field, Object.hasOwn(payload, field) ? payload[field] : ucmp?.[field]]));
+    const totalChildren = calculateUcmpChildren(totalInputs) ?? 0;
 
     const dataToSave = {
         ...payload,

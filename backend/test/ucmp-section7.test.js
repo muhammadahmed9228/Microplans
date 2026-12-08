@@ -32,3 +32,12 @@ test('section 7 rejects invalid counts before saving', async t => {
   }
   assert.equal(update.mock.callCount(), 0);
 });
+
+test('section 6 totals the four child counts and preserves omitted draft values', async t => {
+  t.mock.method(Campaign, 'findOne', async () => ({ status: 'Planning' }));
+  t.mock.method(UCMP, 'findOne', async () => ({ _id: 'existing', status: 'Draft', totalHHChildren: 1, totalSchoolMadrasaChildren: 2, expectedFixedPointChildren: 3, expectedTransitPointChildren: 4 }));
+  t.mock.method(UCI, 'findById', async () => ({}));
+  t.mock.method(UCMP, 'findByIdAndUpdate', async (_id, data) => data);
+  const saved = await saveUCMPDraft('campaign', 'uci', { totalUnder1Year: 100, totalBelow5Years: 200, expectedTransitPointChildren: '5', totalChildren: 999 });
+  assert.equal(saved.totalChildren, 11);
+});

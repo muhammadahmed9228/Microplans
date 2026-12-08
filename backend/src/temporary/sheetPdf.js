@@ -92,9 +92,11 @@ export function renderSheetPdf(workbook) {
       const y = ys[row - 1];
       const w = widths[col - 1];
       const h = heights[row - 1];
-      for (const [side, coords] of Object.entries({ top: [x, y, x + w, y], bottom: [x, y + h, x + w, y + h], left: [x, y, x, y + h], right: [x + w, y, x + w, y + h] })) {
+      // Worksheet columns run right to left on the page, so the worksheet's
+      // left and right borders appear on the opposite physical sides.
+      for (const [side, coords] of Object.entries({ top: [x, y, x + w, y], bottom: [x, y + h, x + w, y + h], left: [x + w, y, x + w, y + h], right: [x, y, x, y + h] })) {
         if (!cell.border?.[side]?.style) continue;
-        const neighbor = { top: [row - 1, col], bottom: [row + 1, col], left: [row, col + 1], right: [row, col - 1] }[side];
+        const neighbor = { top: [row - 1, col], bottom: [row + 1, col], left: [row, col - 1], right: [row, col + 1] }[side];
         if (cell.isMerged && neighbor[0] >= 1 && neighbor[0] <= lastRow && neighbor[1] >= 1 && neighbor[1] <= lastColumn) {
           const adjacent = ws.getCell(...neighbor);
           if (adjacent.isMerged && adjacent.master.address === cell.master.address) continue;

@@ -10,11 +10,16 @@ import ucmp from '../modules/exports/sheets/ucmp/index.js';
 import amp from '../modules/exports/sheets/amp/index.js';
 import omp from '../modules/exports/sheets/omp/index.js';
 import { OMP_TOTAL_FIELDS } from '../modules/omp/omp.totals.js';
+import { calculateUcmpChildren } from '../modules/ucmp/ucmp.total.js';
 import { isSheetComplete } from './completeness.js';
 import { renderSheetPdf } from './sheetPdf.js';
 
 export const app = express();
 app.disable('x-powered-by');
+app.get('/health', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.status(200).json({ status: 'ok' });
+});
 app.use(cors({ origin: process.env.TEMP_FRONTEND_ORIGIN || 'http://localhost:5173', credentials: true }));
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
@@ -28,7 +33,15 @@ const session = (res, user) => {
   res.cookie('tempSession', token, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', maxAge: 8 * 60 * 60 * 1000 });
   return { role: user.role, cnic: user.normalizedCnic };
 };
-app.use('/api/temp/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 100, standardHeaders: 'draft-8', legacyHeaders: false }));
+const configuredAuthLimit = Number(process.env.TEMP_AUTH_RATE_LIMIT || 10000);
+const authLimit = Number.isSafeInteger(configuredAuthLimit) && configuredAuthLimit > 0 ? configuredAuthLimit : 10000;
+app.use(['/api/temp/auth/continue', '/api/temp/auth/create'], rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: authLimit,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { message: 'Too many sign-in attempts. Please try again shortly.' },
+}));
 app.post('/api/temp/auth/continue', wrap(async (req, res) => {
   const cnic = normalizeCnic(req.body?.cnic);
   if (!cnic) throw fail(400, 'Enter a valid 13-digit CNIC.');
@@ -94,9 +107,8 @@ app.put('/api/temp/sheets/:id', wrap(async (req, res) => {
   if (req.body.status === 'Finalized' && !isSheetComplete(sheet.type, data)) throw fail(400, 'Complete all sheet fields before finalizing.');
   if (sheet.type === 'ucmp' || sheet.type === 'amp') {
     const fields = ['totalHHChildren', 'totalSchoolMadrasaChildren', 'expectedFixedPointChildren', 'expectedTransitPointChildren'];
-    if (sheet.type === 'ucmp') fields.unshift('totalBelow5Years');
     const values = fields.map(key => data[key]).filter(value => value !== '' && value != null);
-    data.totalChildren = values.length ? values.reduce((sum, value) => sum + (Number(value) || 0), 0) : null;
+    data.totalChildren = sheet.type === 'ucmp' ? calculateUcmpChildren(data) : (values.length ? values.reduce((sum, value) => sum + (Number(value) || 0), 0) : null);
   }
   sheet.data = data;
   sheet.version += 1;
@@ -120,11 +132,6 @@ app.post('/api/temp/sheets/:id/export', wrap(async (req, res) => {
   if (sheet.version <= 1) throw fail(409, 'Please save the draft before downloading.');
   const data = sheet.data || {};
   const input = sheet.type === 'omp' ? { records: (data.days || []).map((day, i) => ({ ...data.header, ...day, ...Object.fromEntries(OMP_TOTAL_FIELDS.map(key => [key, day[key] === '' || day[key] == null || !Number.isFinite(Number(day[key])) ? null : Number(day[key])])), campaignDay: i + 1 })) } : { ...data, uci: { uciNo: data.uciNo, username: data.cnic, ucNumber: data.ucNumber }, aic: { aicNo: data.aicNo, username: data.cnic } };
-  if (sheet.type === 'ucmp') {
-    const fields = ['totalBelow5Years', 'totalHHChildren', 'totalSchoolMadrasaChildren', 'expectedFixedPointChildren', 'expectedTransitPointChildren'];
-    const values = fields.map(key => data[key]).filter(value => value !== '' && value != null);
-    input.totalChildren = values.length ? values.reduce((sum, value) => sum + (Number(value) || 0), 0) : null;
-  }
   const workbook = ({ ucmp, amp, omp })[sheet.type].build(input, { includeAdditional: false });
   const buffer = renderSheetPdf(workbook);
   await TemporaryVersion.updateOne({ sheetId: sheet._id, version: sheet.version }, { $setOnInsert: { ownerUserId: req.user._id, data: sheet.data, exportedAt: new Date() } }, { upsert: true });

@@ -17,5 +17,5 @@ export const sum = (...values) => {
   return numbers.length ? numbers.reduce((total, value) => total + value, 0) : '';
 };
 
-export const yesNoUrdu = value => value === true ? 'ہاں' : value === false ? 'نہیں' : '';
+export const yesNoUrdu = value => value === true || value === 'true' ? 'ہاں' : value === false || value === 'false' ? 'نہیں' : '';
 export const firstRecord = value => Array.isArray(value) ? value[0] : value;
