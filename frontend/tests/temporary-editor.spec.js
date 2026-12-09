@@ -147,6 +147,36 @@ const VIEWPORTS = [
   { name: "mobile", width: 390, height: 844 },
 ];
 
+test('Urdu translation files contain no corrupted question-mark sequences', async () => {
+  for (const file of ['translation.json', 'aic.json', 'fieldDay.json']) {
+    const content = await readFile(new URL(`../src/i18n/locales/ur/${file}`, import.meta.url), 'utf8');
+    expect(content).not.toMatch(/\?{3,}/);
+    expect(() => JSON.parse(content)).not.toThrow();
+  }
+});
+
+for (const [role, type] of [['UCMO', 'UCMP'], ['AIC', 'AMP'], ['AIC', 'OMP']]) {
+  for (const width of [320, 390, 768, 1280]) {
+    test(`${type} portal and every editor step fit at ${width}px in both languages`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await mockTempApi(page, { initialUser: { role, cnic: '3520212345671' } });
+      await page.goto('http://localhost:5173/temp.html');
+      const noOverflow = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+      await noOverflow();
+      await page.getByRole('button', { name: `Make ${type}` }).click();
+      for (const language of ['en', 'ur']) {
+        if (language === 'ur') await page.getByRole('button', { name: 'اردو میں تبدیل کریں' }).click();
+        const navigation = page.getByRole('navigation', { name: language === 'ur' ? 'شیٹ کے مراحل' : 'Sheet steps' });
+        for (let step = 1; step <= 4; step++) {
+          await navigation.getByRole('button', { name: new RegExp(`^${step}\\.`) }).click();
+          await noOverflow();
+          await expect(page.locator('.temp-sheet-content')).not.toContainText(/\?{3,}/);
+        }
+      }
+    });
+  }
+}
+
 for (const [role, type] of [["UCMO", "UCMP"], ["AIC", "AMP"]]) {
   for (const value of ["true", "false"]) {
     test(`${type} saves and restores both-adults selection ${value}`, async ({ page }) => {
