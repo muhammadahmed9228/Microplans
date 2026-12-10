@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import "../../../i18n/i18n";
 import ExportExcelButton from "../../../components/shared/ExportExcelButton";
 import OmpTeamTotals from "../components/OmpTeamTotals";
+import { withHouseholdChildren05 } from "../ompChildren";
 
 const OmpPage = () => {
   const dispatch = useDispatch();
@@ -66,7 +67,7 @@ const OmpPage = () => {
   // Sync loaded data to form
   useEffect(() => {
     if (ompData) {
-      methods.reset(ompData);
+      methods.reset(withHouseholdChildren05(ompData));
       if (ompData.route) setSelectedRouteId(ompData.route);
     }
   }, [ompData, methods]);

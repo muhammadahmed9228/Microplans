@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../../services/api';
 
 const fields = [
-  ['totalHouseholds','totalHouseholds'], ['totalUnder1Year','under1Household'], ['total1to5Years','oneToFiveHousehold'],
+  ['totalHouseholds','totalHouseholds'], ['totalHouseholdChildren05','ompHouseholdChildren05'],
   ['totalSchoolMadrasa','schoolMadrasaChildren'], ['grandTotalChildren','grandTotal'], ['totalVaccineDoses','totalVaccineDosesAvailable'],
   ['totalUnvaccinatedPast','unvaccinatedPastCampaign'], ['totalMigrantMobile','migrantMobileChildren'], ['vitaminARed','redCapsules'],
   ['vitaminABlue','blueCapsules'], ['marker','marker'], ['chalk','chalk'], ['dropper','dropper'], ['plasticBags','plasticBags']

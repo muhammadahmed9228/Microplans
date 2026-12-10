@@ -56,18 +56,16 @@ export const TabPopulation = () => {
   const { t } = useTranslation();
 
   // Dynamic calculation for Grand Total Children
-  const under1 = Number(watch("totalUnder1Year")) || 0;
-  const oneToFive = Number(watch("total1to5Years")) || 0;
+  const householdChildren = Number(watch("totalHouseholdChildren05")) || 0;
   const school = Number(watch("totalSchoolMadrasa")) || 0;
-  const grandTotal = under1 + oneToFive + school;
+  const grandTotal = householdChildren + school;
 
   return (
     <div className="space-y-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 [&_input]:min-h-11 [&_select]:min-h-11">
       <h3 className="text-lg font-semibold border-b pb-2">{t("ompChildrenPopulation")}</h3>
       <div className="grid grid-cols-2 gap-4">
         <div><label className="block text-sm text-gray-700">{t("totalHouseholds")}</label><input type="number" {...register("totalHouseholds")} className="w-full px-3 py-2 border rounded-md" /></div>
-        <div><label className="block text-sm text-gray-700">{t("under1Household")}</label><input type="number" {...register("totalUnder1Year")} className="w-full px-3 py-2 border rounded-md" /></div>
-        <div><label className="block text-sm text-gray-700">{t("oneToFiveHousehold")}</label><input type="number" {...register("total1to5Years")} className="w-full px-3 py-2 border rounded-md" /></div>
+        <div><label className="block text-sm text-gray-700">{t("ompHouseholdChildren05")}</label><input type="number" {...register("totalHouseholdChildren05")} className="w-full px-3 py-2 border rounded-md" /></div>
         <div><label className="block text-sm text-gray-700">{t("schoolMadrasaChildren")}</label><input type="number" {...register("totalSchoolMadrasa")} className="w-full px-3 py-2 border rounded-md" /></div>
 
         <div className="col-span-1 bg-emerald-50 p-3 rounded-lg flex justify-between items-center border border-emerald-200">

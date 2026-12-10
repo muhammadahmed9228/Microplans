@@ -147,6 +147,25 @@ const VIEWPORTS = [
   { name: "mobile", width: 390, height: 844 },
 ];
 
+test('OMP combined household children survive day changes and support Urdu', async ({ page }) => {
+  const { sheets } = await mockTempApi(page, { initialUser: { role: 'AIC', cnic: '3520212345671' } });
+  await page.goto('http://localhost:5173/temp.html');
+  await page.getByRole('button', { name: 'Make OMP' }).click();
+  await page.getByRole('button', { name: /^3\./ }).click();
+  await expect(page.getByText('0 to 5 years Household Children')).toBeVisible();
+  await expect(page.locator('input[name="totalUnder1Year"], input[name="total1to5Years"]')).toHaveCount(0);
+  await page.locator('input[name="totalHouseholdChildren05"]').fill('12');
+  await page.locator('input[name="totalSchoolMadrasa"]').fill('3');
+  await expect(page.getByText('Grand Total:').locator('..')).toContainText('15');
+  await switchDay(page, 2);
+  expect(sheets.get('sheet-1').data.days[0].totalHouseholdChildren05).toBe('12');
+  await switchDay(page, 1);
+  await page.getByRole('button', { name: /^3\./ }).click();
+  await expect(page.locator('input[name="totalHouseholdChildren05"]')).toHaveValue('12');
+  await page.getByRole('button', { name: 'اردو میں تبدیل کریں' }).click();
+  await expect(page.getByText('گھرانوں کے صفر سے پانچ سال تک کے بچے')).toBeVisible();
+});
+
 test('Urdu translation files contain no corrupted question-mark sequences', async () => {
   for (const file of ['translation.json', 'aic.json', 'fieldDay.json']) {
     const content = await readFile(new URL(`../src/i18n/locales/ur/${file}`, import.meta.url), 'utf8');

@@ -82,10 +82,12 @@ export const saveOMPDraft = async (teamId, campaignDay, routeId, aicId, payload)
     };
 
     // 4. Server-side authoritative calculation for Grand Total Children
-    const under1 = Number(payload.totalUnder1Year) || 0;
-    const oneToFive = Number(payload.total1to5Years) || 0;
-    const school = Number(payload.totalSchoolMadrasa) || 0;
-    const grandTotalChildren = under1 + oneToFive + school;
+    const under1 = Number(payload.totalUnder1Year ?? omp?.totalUnder1Year) || 0;
+    const oneToFive = Number(payload.total1to5Years ?? omp?.total1to5Years) || 0;
+    const school = Number(payload.totalSchoolMadrasa ?? omp?.totalSchoolMadrasa) || 0;
+    const combined = Object.hasOwn(payload, 'totalHouseholdChildren05') ? payload.totalHouseholdChildren05 : omp?.totalHouseholdChildren05;
+    const householdChildren = combined == null ? under1 + oneToFive : Number(combined) || 0;
+    const grandTotalChildren = householdChildren + school;
 
     const dataToSave = {
         ...payload,

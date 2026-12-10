@@ -1,5 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mapOmp } from '../src/modules/exports/sheets/omp/omp.mapper.js';
+
+test('OMP export uses combined household counts for new and older records', () => {
+  const result = mapOmp({ records: [
+    { campaignDay: 1, totalHouseholdChildren05: 12, totalSchoolMadrasa: 3 },
+    { campaignDay: 2, totalUnder1Year: 2, total1to5Years: 4, totalSchoolMadrasa: 1 },
+  ] });
+  assert.equal(result.days[0].hh05, 12);
+  assert.equal(result.days[0].grandTotal, 15);
+  assert.equal(result.days[1].hh05, 6);
+  assert.equal(result.totals.hh05, 18);
+});
 import mongoose from 'mongoose';
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';

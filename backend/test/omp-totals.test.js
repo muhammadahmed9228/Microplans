@@ -1,5 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { calculateTeamOmpTotals as calculateCombinedTotals } from '../src/modules/omp/omp.totals.js';
+
+test('combined household count takes precedence and legacy counts remain supported', () => {
+  const result = calculateCombinedTotals([
+    { campaignDay: 1, totalHouseholdChildren05: 10, totalUnder1Year: 90, total1to5Years: 90, totalSchoolMadrasa: 4 },
+    { campaignDay: 2, totalUnder1Year: 2, total1to5Years: 3, totalSchoolMadrasa: 1 },
+  ]);
+  assert.equal(result.days[0].values.grandTotalChildren, 14);
+  assert.equal(result.days[1].values.totalHouseholdChildren05, 5);
+  assert.equal(result.totals.totalHouseholdChildren05, 15);
+  assert.equal(result.totals.grandTotalChildren, 20);
+});
 import mongoose from 'mongoose';
 import { calculateTeamOmpTotals } from '../src/modules/omp/omp.totals.js';
 import { getTeamOmpTotals } from '../src/modules/omp/omp.service.js';

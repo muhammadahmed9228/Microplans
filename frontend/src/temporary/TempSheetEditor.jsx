@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import ManualSnapshot from "./ManualSnapshot";
 import Icon from "./Icon";
 import ConfirmDialog from "./ConfirmDialog";
+import { withHouseholdChildren05 } from "../features/omp/ompChildren";
 import {
   TabAdminPrep,
   TabPopulationsTeams,
@@ -22,7 +23,7 @@ import {
 } from "../features/omp/components/OmpFormTabs";
 
 const dayFields =
-  "villageName placeName communityVaccinationPlace workSequence headOfFirstHouse headOfLastHouse areaCategory totalHouseholds totalUnder1Year total1to5Years totalSchoolMadrasa totalVaccineDoses totalUnvaccinatedPast totalMigrantMobile vitaminARed vitaminABlue marker chalk dropper plasticBags".split(
+  "villageName placeName communityVaccinationPlace workSequence headOfFirstHouse headOfLastHouse areaCategory totalHouseholds totalHouseholdChildren05 totalSchoolMadrasa totalVaccineDoses totalUnvaccinatedPast totalMigrantMobile vitaminARed vitaminABlue marker chalk dropper plasticBags".split(
     " ",
   );
 
@@ -72,7 +73,7 @@ export default function TempSheetEditor({
   const [activeTab, setActiveTab] = useState(0);
   const stepsRef = useRef(null);
   const [day, setDay] = useState(0);
-  const [days, setDays] = useState(sheet.data?.days || [{}, {}, {}]);
+  const [days, setDays] = useState((sheet.data?.days || [{}, {}, {}]).map(withHouseholdChildren05));
   const [busy, setBusy] = useState(false);
   const [unsavedDays, setUnsavedDays] = useState(false);
   const [confirmPartialDownload, setConfirmPartialDownload] = useState(false);
@@ -82,7 +83,7 @@ export default function TempSheetEditor({
   const methods = useForm({
     defaultValues:
       sheet.type === "omp"
-        ? { ...sheet.data?.header, ...(sheet.data?.days?.[0] || {}) }
+        ? { ...sheet.data?.header, ...withHouseholdChildren05(sheet.data?.days?.[0]) }
         : sheet.data || {},
   });
   const { isDirty } = methods.formState;

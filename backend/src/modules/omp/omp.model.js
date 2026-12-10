@@ -57,6 +57,7 @@ const ompSchema = new mongoose.Schema(
         // Children Population
         totalUnder1Year: { type: Number },
         total1to5Years: { type: Number },
+        totalHouseholdChildren05: { type: Number },
         totalSchoolMadrasa: { type: Number },
         grandTotalChildren: { type: Number }, // Auto-calculated server-side
         
